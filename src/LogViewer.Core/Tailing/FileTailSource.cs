@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using LogViewer.Core.Indexing;
 
 namespace LogViewer.Core.Tailing;
 
@@ -7,6 +8,10 @@ namespace LogViewer.Core.Tailing;
 /// Tails a single text file: opens showing only its tail, then appends newly written bytes as they
 /// arrive, detecting truncation/rotation/deletion via <see cref="FileChangeDetector"/>. Never reads
 /// the whole file into memory — only <c>[lastOffset, currentLength)</c> on each read cycle.
+/// <para>Numbering the tail lines absolutely means counting every line before them once, on open. That count comes
+/// from the file's shared <see cref="FileLineIndex"/> (<see cref="FileLineIndexCache"/>), so the full-file browser,
+/// MCP queries and the next open of the same file (via the index's on-disk cache) reuse the scan instead of
+/// repeating it.</para>
 /// </summary>
 public sealed class FileTailSource : ITailSource
 {
@@ -132,11 +137,13 @@ public sealed class FileTailSource : ITailSource
                 return;
 
             case FileChangeKind.Rotated:
+                FileLineIndexCache.Invalidate(_path);
                 ResetState();
                 OpenAndRead(TailResetReason.Rotated);
                 return;
 
             case FileChangeKind.Truncated:
+                FileLineIndexCache.Invalidate(_path);
                 ResetState();
                 OpenAndRead(TailResetReason.Truncated);
                 return;
@@ -169,17 +176,25 @@ public sealed class FileTailSource : ITailSource
 
             // On a fresh open we show only the tail; on a reset (truncate/rotate) there's nothing
             // meaningful before the new content, so we start from right after the preamble.
-            _readOffset = resetReason is null
-                ? ComputeInitialOffset(stream, preambleLength)
-                : preambleLength;
-
             // Line numbers must stay absolute (matching what IFullTextSearchService reports when it
             // scans the whole file from line 1) even though we skipped straight to the tail — otherwise
             // a search-result line number can collide with an unrelated line renumbered from 1 here,
             // and double-clicking the result silently jumps to the wrong row instead of failing gracefully.
-            _lineNumber = resetReason is null
-                ? CountLines(stream, preambleLength, _readOffset)
-                : 0;
+            if (resetReason is not null)
+            {
+                _readOffset = preambleLength;
+                _lineNumber = 0;
+            }
+            else if (TryFindTailStartFromIndex() is { } tailStart)
+            {
+                _readOffset = tailStart.ByteOffset;
+                _lineNumber = tailStart.LineNumber - 1;
+            }
+            else
+            {
+                _readOffset = ComputeInitialOffset(stream, preambleLength);
+                _lineNumber = CountLines(stream, preambleLength, _readOffset);
+            }
 
             if (resetReason is { } reason)
             {
@@ -223,6 +238,28 @@ public sealed class FileTailSource : ITailSource
         finally
         {
             pool.Return(buffer);
+        }
+    }
+
+    /// <summary>Brings the file's shared line index up to date and asks it where the initial tail starts. Null when
+    /// the index can't be used — an encoding override it doesn't know about, a detection mismatch, or an I/O error —
+    /// and the tail is then located by scanning here instead.</summary>
+    private (long LineNumber, long ByteOffset)? TryFindTailStartFromIndex()
+    {
+        if (_options.EncodingOverride is not null || _options.InitialTailLineCount <= 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var index = FileLineIndexCache.GetOrCreate(_path);
+            index.Update();
+            return index.Encoding.CodePage == _encoding!.CodePage ? index.FindTailStart(_options.InitialTailLineCount) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

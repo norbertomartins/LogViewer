@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using LogViewer.Core.Indexing;
 using LogViewer.Core.Tailing;
 using LogViewer.Core.Tests.TestUtilities;
 
@@ -151,5 +152,50 @@ public sealed class FileTailSourceTests
         }
 
         return condition();
+    }
+
+    [Fact]
+    public void Start_CountsTheLinesThroughTheSharedLineIndex()
+    {
+        using var fixture = new TempFileFixture();
+        var options = new TailSourceOptions { PollInterval = TimeSpan.FromMilliseconds(30), InitialTailLineCount = 5 };
+        fixture.WriteAllText(string.Concat(Enumerable.Range(1, 20).Select(i => $"line{i}\n")));
+
+        var received = new ConcurrentQueue<TailLine>();
+        using var source = new FileTailSource(fixture.FilePath, options);
+        source.LinesRead += (_, e) => Enqueue(received, e.Lines);
+        source.Start();
+
+        Assert.True(WaitUntil(() => received.Count >= 5));
+
+        // The full-file browser / MCP get an index that's already built.
+        var index = FileLineIndexCache.GetOrCreate(fixture.FilePath);
+        Assert.Equal(20, index.LineCount);
+        Assert.Equal(new FileInfo(fixture.FilePath).Length, index.FileLength);
+    }
+
+    [Fact]
+    public void Rotation_InvalidatesTheSharedLineIndex()
+    {
+        // Same first KB in both files, so only the rotation (not the index's own head check) can tell them apart.
+        var header = new string('h', 1100) + "\n";
+        using var fixture = new TempFileFixture();
+        fixture.WriteAllText(header + "old1\nold2\n");
+
+        var received = new ConcurrentQueue<string>();
+        var resets = new ConcurrentQueue<TailResetReason>();
+        using var source = new FileTailSource(fixture.FilePath, FastPollOptions);
+        source.LinesRead += (_, e) => Enqueue(received, e.Lines);
+        source.SourceReset += (_, e) => resets.Enqueue(e.Reason);
+        source.Start();
+        Assert.True(WaitUntil(() => received.Contains("old2")));
+        var index = FileLineIndexCache.GetOrCreate(fixture.FilePath);
+        Assert.Equal(3, index.LineCount);
+
+        fixture.RenameAndRecreate(header + "a b c d e f g h i j\nk\nl\nm\n");
+
+        Assert.True(WaitUntil(() => resets.Contains(TailResetReason.Rotated)), "Expected a Rotated reset.");
+        Assert.Equal(LineIndexUpdate.Rebuilt, index.Update());
+        Assert.Equal(5, index.LineCount);
     }
 }
