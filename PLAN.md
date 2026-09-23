@@ -442,6 +442,18 @@
     properties. A row jumps to its line, or to the whole-file browser once it left the buffer.
   Tests: 348 Core / 38 Mcp / 234 App / 44 FlaUI, all green.
 
+- **Phase 16 — shared line index (ROADMAP 2.4).** On `phase-16-roadmap`. `FileTailSource` already counted every line
+  before the initial tail on open (absolute line numbers), and the whole-file browser then scanned the same bytes
+  again for its `FileLineIndex`. The tail source now brings the file's shared index in `FileLineIndexCache` up to date
+  (synchronous `FileLineIndex.Update`) and asks it where the tail starts (`FindTailStart`); the browser, MCP queries
+  and incident reports use that same instance, so each file is scanned once and afterwards only appended bytes are.
+  A reopened large file also skips the scan through the index's on-disk cache. Safety: the tail source invalidates
+  the shared index on rotation/truncation, and every update compares the file's first KB so a replaced file that
+  isn't shorter is re-indexed too; with an encoding override the tail source keeps its own count. Feeding the index
+  from the tail's reads (instead of the index scanning appended bytes itself) was not done: appends are small and
+  the index's incremental update already covers them.
+  Tests: 353 Core / 38 Mcp / 235 App / 44 FlaUI, all green.
+
 ### Phase 5 verification caveat
 Every tool class is unit tested directly (bypassing the HTTP transport) against real fixture files, and
 the whole solution builds. Beyond that, a real end-to-end pass was run non-interactively: the app was

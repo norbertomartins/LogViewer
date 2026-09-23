@@ -100,7 +100,9 @@ architecture decisions.
 - Whole-file browser: a sparse line index (one checkpoint every 1024 lines) plus a data-virtualized list
   lets you scroll, go to line and go to time anywhere in a multi-GB file with flat memory use — including
   lines long gone from the live ring buffer. Keeps indexing as the file grows; search results and
-  go-to-time requests older than the buffer open it automatically.
+  go-to-time requests older than the buffer open it automatically. The index is shared with the open
+  document (which builds it while opening the file) and cached on disk for large files, so the browser
+  usually opens instantly.
 
 **Exceptions**
 - Exceptions panel: every exception/stack trace (structured `@x`/`Exception` fields, plain-text .NET/Java
