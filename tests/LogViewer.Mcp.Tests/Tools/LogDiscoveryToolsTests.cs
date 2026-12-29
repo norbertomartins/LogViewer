@@ -35,7 +35,7 @@ public sealed class LogDiscoveryToolsTests
     [Fact]
     public async Task DescribeSource_MissingFile_ReturnsExistsFalse()
     {
-        var tools = new LogDiscoveryTools(new FakeCatalog([]), new FileLineWindowReader());
+        var tools = new LogDiscoveryTools(new OpenFiles(@"C:\does\not\exist.log"), new FileLineWindowReader());
 
         var result = await tools.DescribeSource(@"C:\does\not\exist.log", CancellationToken.None);
 
@@ -54,7 +54,7 @@ public sealed class LogDiscoveryToolsTests
             string.Empty,
         ]));
 
-        var tools = new LogDiscoveryTools(new FakeCatalog([]), new FileLineWindowReader());
+        var tools = new LogDiscoveryTools(new OpenFiles(fixture.FilePath), new FileLineWindowReader());
         var result = await tools.DescribeSource(fixture.FilePath, CancellationToken.None);
 
         Assert.True(result.Exists);
@@ -73,7 +73,7 @@ public sealed class LogDiscoveryToolsTests
             string.Empty,
         ]));
 
-        var tools = new LogDiscoveryTools(new FakeCatalog([]), new FileLineWindowReader());
+        var tools = new LogDiscoveryTools(new OpenFiles(fixture.FilePath), new FileLineWindowReader());
         var result = await tools.ListStructuredProperties(fixture.FilePath, sampleSize: 0, CancellationToken.None);
 
         Assert.Equal(["RequestId", "UserId"], result);

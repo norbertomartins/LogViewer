@@ -31,6 +31,7 @@ public sealed class FileLineWindowReader : ILineWindowReader
         var buffer = new byte[ReadBufferSize];
         var lineNumber = 0L;
 
+        var reachedEnd = false;
         int read;
         while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
         {
@@ -49,7 +50,18 @@ public sealed class FileLineWindowReader : ILineWindowReader
             maxLineSeen = lineNumber;
             if (lineNumber >= end)
             {
+                reachedEnd = true;
                 break;
+            }
+        }
+
+        // Only at true end of file: after an early exit the pending text is just the start of a later line.
+        if (!reachedEnd && splitter.Flush() is { } last)
+        {
+            maxLineSeen = ++lineNumber;
+            if (lineNumber >= start && lineNumber <= end)
+            {
+                collected.Add(new ContextLine(lineNumber, last));
             }
         }
 

@@ -15,7 +15,7 @@ public sealed class LogSearchToolsTests
         using var fixture = new TempFileFixture();
         fixture.WriteAllText(string.Join('\n', ["error one", "ok", "error two", "error three", string.Empty]));
 
-        var tools = new LogSearchTools(new FileFullTextSearchService(), new FileLineWindowReader());
+        var tools = new LogSearchTools(new OpenFiles(fixture.FilePath), new FileFullTextSearchService(), new FileLineWindowReader());
 
         var result = await tools.Search(
             fixture.FilePath, "error", isRegex: false, isCaseSensitive: false, propertyName: null, maxResults: 2, CancellationToken.None);
@@ -30,7 +30,7 @@ public sealed class LogSearchToolsTests
         using var fixture = new TempFileFixture();
         fixture.WriteAllText(string.Join('\n', Enumerable.Range(1, 300).Select(i => $"line{i}")));
 
-        var tools = new LogSearchTools(new FileFullTextSearchService(), new FileLineWindowReader());
+        var tools = new LogSearchTools(new OpenFiles(fixture.FilePath), new FileFullTextSearchService(), new FileLineWindowReader());
 
         var result = await tools.GetLineContext(fixture.FilePath, lineNumber: 150, linesBefore: 1000, linesAfter: 1000, CancellationToken.None);
 
@@ -50,7 +50,7 @@ public sealed class LogSearchToolsTests
             string.Empty,
         ]));
 
-        var tools = new LogSearchTools(new FileFullTextSearchService(), new FileLineWindowReader());
+        var tools = new LogSearchTools(new OpenFiles(fixture.FilePath), new FileFullTextSearchService(), new FileLineWindowReader());
         var analyzer = new FilePatternFrequencyAnalyzer();
         var patterns = await analyzer.AnalyzeBySignatureAsync(fixture.FilePath, null, 10, CancellationToken.None);
         var loginSignature = patterns.Single(p => p.SampleMessage.Contains("logged in")).Signature;

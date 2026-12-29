@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using LogViewer.Core.Search;
 using LogViewer.Core.Structured;
 using LogViewer.Core.Tests.TestUtilities;
@@ -69,6 +70,47 @@ public sealed class FileFullTextSearchServiceTests
                 }
             }
         });
+    }
+
+    [Theory]
+    [InlineData("level=info user=ana msg=ok\nlevel=error user=bob msg=boom\n")]
+    [InlineData("{\"level\":\"info\",\"user\":\"ana\",\"msg\":\"ok\"}\n{\"level\":\"error\",\"user\":\"bob\",\"msg\":\"boom\"}\n")]
+    public async Task SearchAsync_WithPropertyName_UsesTheDetectedFormat(string content)
+    {
+        using var fixture = new TempFileFixture();
+        fixture.WriteAllText(content);
+
+        var results = await CollectAsync(new FileFullTextSearchService().SearchAsync(fixture.FilePath, "bob", isRegex: false, isCaseSensitive: false, propertyName: "user", CancellationToken.None));
+
+        Assert.Equal(2, Assert.Single(results).LineNumber);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Data")]
+    public async Task SearchAsync_RegexTimeout_CountsAsNoMatch_AndTheSearchGoesOn(string? propertyName)
+    {
+        using var fixture = new TempFileFixture();
+        var pathological = new string('a', 60) + "!";
+        fixture.WriteAllText(string.Concat(new[] { pathological, "aaaa" }.Select(v => $"{{\"@t\":\"2026-01-01T00:00:00Z\",\"Data\":\"{v}\"}}\n")));
+        if (propertyName is null)
+        {
+            fixture.WriteAllText(pathological + "\naaaa\n");
+        }
+
+        var results = await CollectAsync(new FileFullTextSearchService().SearchAsync(fixture.FilePath, @"^(\w+\s?)*$", isRegex: true, isCaseSensitive: false, propertyName, CancellationToken.None));
+
+        Assert.Equal(2, Assert.Single(results).LineNumber);
+    }
+
+    [Fact]
+    public async Task SearchAsync_InvalidRegex_Throws()
+    {
+        using var fixture = new TempFileFixture();
+        fixture.WriteAllText("a\n");
+
+        await Assert.ThrowsAsync<RegexParseException>(() => CollectAsync(
+            new FileFullTextSearchService().SearchAsync(fixture.FilePath, "(", isRegex: true, isCaseSensitive: false, propertyName: null, CancellationToken.None)));
     }
 
     [Fact]

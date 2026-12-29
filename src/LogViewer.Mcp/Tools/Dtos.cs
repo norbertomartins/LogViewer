@@ -1,7 +1,8 @@
 namespace LogViewer.Mcp.Tools;
 
 public sealed record OpenDocumentSummary(
-    string SourcePath, string? SearchableFilePath, string Title, string Kind, bool IsActive, bool IsStructuredView);
+    string SourcePath, string? SearchableFilePath, string Title, string Kind, bool IsActive, bool IsStructuredView,
+    IReadOnlyList<string>? MergedFilePaths = null);
 
 public sealed record DescribeSourceResult(
     bool Exists, long? SizeBytes, DateTime? LastWriteUtc, bool LooksStructured, IReadOnlyList<string> SampleFirstLines);

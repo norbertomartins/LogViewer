@@ -173,6 +173,9 @@ More in the [feature tour](docs/index.md).
   `logs_get_notes`), the alerts each document raised (`logs_get_alerts`), a time range (`logs_query_time_range`) and
   follow a file with a cursor (`logs_get_new_lines_since`). A separate Settings opt-in lets it bookmark lines and add
   `[AI]` notes to them (`logs_add_bookmark`, `logs_add_note`); it never modifies log files.
+  Agents can only read files that are open in the app (including the files of a merged view).
+- Unhandled application errors and MCP start failures are logged to
+  `%LOCALAPPDATA%\LogViewer\logs\errors.log`.
 
 ## Solution layout
 

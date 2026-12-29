@@ -12,7 +12,7 @@ public sealed record AnnotationWriteResult(bool Written, long LineNumber, string
 /// <summary>The only MCP tools that change anything, and only the app's own bookmarks and notes — never a log file.
 /// Registered only when the user turned on <see cref="Core.Configuration.McpServerSettings.AllowAnnotationWrites"/>.</summary>
 [McpServerToolType]
-public sealed class LogAnnotationWriteTools(IDocumentAnnotationWriter writer)
+public sealed class LogAnnotationWriteTools(IOpenDocumentCatalog documentCatalog, IDocumentAnnotationWriter writer)
 {
     /// <summary>Longest note the agent may write; notes are shown in a tooltip, not meant for whole reports.</summary>
     public const int MaxNoteLength = 500;
@@ -30,6 +30,7 @@ public sealed class LogAnnotationWriteTools(IDocumentAnnotationWriter writer)
         [Description("1-based line number.")] long lineNumber,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var (text, error) = await ReadLineAsync(sourcePath, lineNumber, cancellationToken).ConfigureAwait(false);
         error ??= writer.AddBookmark(sourcePath, lineNumber);
         return new AnnotationWriteResult(error is null, lineNumber, text is null ? null : ResponseLimits.Truncate(text), error);
@@ -46,6 +47,7 @@ public sealed class LogAnnotationWriteTools(IDocumentAnnotationWriter writer)
         [Description("The note, one or two sentences (longer text is cut).")] string note,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var (text, error) = await ReadLineAsync(sourcePath, lineNumber, cancellationToken).ConfigureAwait(false);
         var trimmed = note?.ReplaceLineEndings(" ").Trim() ?? string.Empty;
         if (error is null && trimmed.Length == 0)

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using LogViewer.Core.Analysis;
 using LogViewer.Core.BlockDiff;
+using LogViewer.Core.Documents;
 using LogViewer.Core.Search;
 using LogViewer.Core.Structured;
 using ModelContextProtocol.Server;
@@ -8,17 +9,18 @@ using ModelContextProtocol.Server;
 namespace LogViewer.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class LogSearchTools(IFullTextSearchService searchService, ILineWindowReader lineWindowReader)
+public sealed class LogSearchTools(
+    IOpenDocumentCatalog documentCatalog, IFullTextSearchService searchService, ILineWindowReader lineWindowReader)
 {
     private const int MaxContextLinesPerSide = 100;
 
     [McpServerTool(Name = "logs_search")]
     [Description(
-        "Searches a log file for lines matching a plain-text or regex pattern, optionally restricted to a " +
+        "Searches a log file open in LogViewer for lines matching a plain-text or regex pattern, optionally restricted to a " +
         "specific structured property (e.g. @Message, @Exception, or a named field) instead of the raw line. " +
         "Results are capped; check the truncated flag if you may need to narrow the pattern.")]
     public async Task<SearchToolResult> Search(
-        [Description("Full path to the log file to search.")] string sourcePath,
+        [Description("Full path to a log file open in LogViewer.")] string sourcePath,
         [Description("Text or regex pattern to match.")] string pattern,
         [Description("Treat pattern as a regular expression.")] bool isRegex,
         [Description("Case-sensitive match.")] bool isCaseSensitive,
@@ -27,6 +29,7 @@ public sealed class LogSearchTools(IFullTextSearchService searchService, ILineWi
         [Description("Maximum number of results to return.")] int maxResults,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var cap = ResponseLimits.ClampRows(maxResults);
         var results = new List<SearchResultDto>(cap);
         var truncated = false;
@@ -50,12 +53,13 @@ public sealed class LogSearchTools(IFullTextSearchService searchService, ILineWi
         "Reads a window of raw lines around a specific line number in a log file, for inspecting the full " +
         "context of a match found via logs_search, logs_top_patterns, or logs_top_error_sources.")]
     public async Task<LineContextResult> GetLineContext(
-        [Description("Full path to the log file.")] string sourcePath,
+        [Description("Full path to a log file open in LogViewer.")] string sourcePath,
         [Description("The line number to center the window on (1-based).")] long lineNumber,
         [Description("Number of lines to include before the center line.")] int linesBefore,
         [Description("Number of lines to include after the center line.")] int linesAfter,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var before = Math.Clamp(linesBefore, 0, MaxContextLinesPerSide);
         var after = Math.Clamp(linesAfter, 0, MaxContextLinesPerSide);
 
@@ -72,11 +76,12 @@ public sealed class LogSearchTools(IFullTextSearchService searchService, ILineWi
         "Finds concrete occurrences of a message pattern signature (as returned by logs_top_patterns) in a " +
         "structured log file — a drill-down from a pattern's summary row to its individual lines.")]
     public async Task<SearchToolResult> PatternOccurrences(
-        [Description("Full path to the structured (Serilog JSON) log file.")] string sourcePath,
+        [Description("Full path to a structured (Serilog JSON) log file open in LogViewer.")] string sourcePath,
         [Description("The pattern signature to match, as returned by logs_top_patterns.")] string signature,
         [Description("Maximum number of results to return.")] int maxResults,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var cap = ResponseLimits.ClampRows(maxResults);
         var results = new List<SearchResultDto>(cap);
         var truncated = false;

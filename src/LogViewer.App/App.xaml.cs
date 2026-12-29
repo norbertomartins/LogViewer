@@ -7,6 +7,7 @@ using LogViewer.App.Views.Shell;
 using LogViewer.Core.Analysis;
 using LogViewer.Core.BlockDiff;
 using LogViewer.Core.Configuration;
+using LogViewer.Core.Diagnostics;
 using LogViewer.Core.Documents;
 using LogViewer.Core.EventLogging;
 using LogViewer.Core.Search;
@@ -22,6 +23,13 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // First, so failures anywhere in startup are recorded. Logging only: whether the app survives is unchanged.
+        var errorLog = ErrorLog.CreateDefault(ThisAssembly.AssemblyInformationalVersion);
+        DispatcherUnhandledException += (_, args) => errorLog.Write("Dispatcher", args.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            errorLog.Write("AppDomain", args.ExceptionObject?.ToString() ?? "(no exception)");
+        TaskScheduler.UnobservedTaskException += (_, args) => errorLog.Write("UnobservedTask", args.Exception);
+
         base.OnStartup(e);
 
         // Every window (MainWindow and every dialog, present and future) gets its title bar dark-mode
@@ -40,7 +48,7 @@ public partial class App : Application
         EventManager.RegisterClassHandler(typeof(TabItem), Selector.UnselectedEvent, new RoutedEventHandler(OnAnyDocumentTabItemStyled));
 
         var services = new ServiceCollection();
-        services.AddSingleton<ISettingsStore>(_ => JsonSettingsStore.CreateDefault());
+        services.AddSingleton<ISettingsStore>(_ => JsonSettingsStore.CreateDefault(errorLog));
         services.AddSingleton(sp => sp.GetRequiredService<ISettingsStore>().Load());
         services.AddSingleton<ThemeService>();
         services.AddSingleton<IDialogService, DialogService>();
@@ -101,17 +109,18 @@ public partial class App : Application
                 _serviceProvider.GetRequiredService<ILineWindowReader>(),
                 _serviceProvider.GetRequiredService<WpfOpenDocumentCatalog>());
 
-            _ = StartMcpServerAsync(_mcpServerHost, mainViewModel);
+            _ = StartMcpServerAsync(_mcpServerHost, mainViewModel, errorLog);
         }
     }
 
-    private static async Task StartMcpServerAsync(McpServerHost host, MainViewModel mainViewModel)
+    private static async Task StartMcpServerAsync(McpServerHost host, MainViewModel mainViewModel, ErrorLog errorLog)
     {
         // Deliberately no ConfigureAwait(false): the continuation must resume on the WPF dispatcher
         // thread to set mainViewModel.StatusMessage, which is bound to the UI.
         var started = await host.StartAsync(CancellationToken.None);
         if (!started)
         {
+            errorLog.Write("MCP start", host.StartupException?.ToString() ?? host.StartupError ?? "(unknown)");
             mainViewModel.StatusMessage = Localization.Loc.Format("Vm_Mcp_StartFailed", host.StartupError);
         }
     }

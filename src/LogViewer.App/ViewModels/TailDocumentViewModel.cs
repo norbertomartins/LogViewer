@@ -749,6 +749,9 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         _ => null,
     };
 
+    /// <summary>The files a merged view combines, null for other documents.</summary>
+    public IReadOnlyList<string>? MergedFilePaths => (_source as MergedTailSource)?.FilePaths;
+
     /// <summary>Tab tooltip: the watched folder (and file) for file-backed sources, null for the rest. Depends only
     /// on fixed source fields, so it is computed on read.</summary>
     public string? TabToolTip => _source switch

@@ -57,7 +57,7 @@ public sealed class EventLogSearchService : IEventLogSearchService
             // this regex is built fresh per search and matched in one pass, so Compiled's one-time JIT cost
             // (benchmarked at ~4.3ms) outweighs its faster per-call matching except on very large channel scans.
             var regex = isRegex
-                ? new Regex(pattern, isCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase)
+                ? new Regex(pattern, isCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase, FileFullTextSearchService.MatchTimeout)
                 : null;
             var comparison = isCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
@@ -103,5 +103,19 @@ public sealed class EventLogSearchService : IEventLogSearchService
     }
 
     private static bool IsMatch(string text, Regex? regex, string pattern, StringComparison comparison)
-        => regex is not null ? regex.IsMatch(text) : text.Contains(pattern, comparison);
+    {
+        if (regex is null)
+        {
+            return text.Contains(pattern, comparison);
+        }
+
+        try
+        {
+            return regex.IsMatch(text);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
 }

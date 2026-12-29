@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using LogViewer.Core.Diagnostics;
 using LogViewer.Core.Highlighting;
 
 namespace LogViewer.Core.Configuration;
@@ -7,17 +9,17 @@ namespace LogViewer.Core.Configuration;
 /// Persists <see cref="AppSettings"/> as JSON at a given file path. The path is injected rather than
 /// hardcoded so tests can point it at a temp directory instead of the real <c>%LOCALAPPDATA%</c>.
 /// </summary>
-public sealed class JsonSettingsStore(string filePath) : ISettingsStore
+public sealed class JsonSettingsStore(string filePath, ErrorLog? errorLog = null) : ISettingsStore
 {
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         WriteIndented = true,
     };
 
-    public static JsonSettingsStore CreateDefault()
+    public static JsonSettingsStore CreateDefault(ErrorLog? errorLog = null)
     {
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LogViewer");
-        return new JsonSettingsStore(Path.Combine(directory, "settings.json"));
+        return new JsonSettingsStore(Path.Combine(directory, "settings.json"), errorLog);
     }
 
     public AppSettings Load()
@@ -35,8 +37,11 @@ public sealed class JsonSettingsStore(string filePath) : ISettingsStore
             var settings = JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions);
             return Migrate(settings ?? new AppSettings(), json);
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
+            // The next Save overwrites the file, so keep what the user had.
+            errorLog?.Write("Settings", ex);
+            PreserveCorruptFile();
             return new AppSettings();
         }
     }
@@ -50,7 +55,51 @@ public sealed class JsonSettingsStore(string filePath) : ISettingsStore
         }
 
         var json = JsonSerializer.Serialize(settings, SerializerOptions);
-        File.WriteAllText(filePath, json);
+
+        // Written aside and then moved over the real file, so a crash mid-write can't leave it truncated.
+        var temp = $"{filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temp, json);
+            File.Move(temp, filePath, overwrite: true);
+        }
+        finally
+        {
+            TryDelete(temp);
+        }
+    }
+
+    private void PreserveCorruptFile()
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(filePath))!;
+        var name = $"{Path.GetFileNameWithoutExtension(filePath)}.corrupt-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
+        try
+        {
+            var target = Path.Combine(directory, name + Path.GetExtension(filePath));
+            for (var i = 2; File.Exists(target); i++)
+            {
+                target = Path.Combine(directory, $"{name}-{i}{Path.GetExtension(filePath)}");
+            }
+
+            File.Copy(filePath, target, overwrite: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth failing startup over.
+            errorLog?.Write("Settings backup", ex);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Must not hide the exception that made the save fail.
+        }
     }
 
     private static AppSettings Migrate(AppSettings settings, string rawJson)
