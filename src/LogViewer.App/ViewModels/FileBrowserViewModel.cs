@@ -54,7 +54,7 @@ public sealed partial class FileBrowserViewModel : ObservableObject, IDisposable
         _highlightEngine.SetRules(HighlightPreset.FlattenForMatching(highlightPresets).ToList());
         _highlightEngine.SetThemeMode(themeMode);
 
-        _index = new FileLineIndex(filePath);
+        _index = FileLineIndexCache.GetOrCreate(filePath); // shared with the document's tail source: usually already indexed
         Lines = new VirtualFileLineList(_index, text => _highlightEngine.Evaluate(text, null));
 
         _refreshTimer = new DispatcherTimer { Interval = RefreshInterval };

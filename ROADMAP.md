@@ -6,7 +6,7 @@ temporal (Δ, ir para hora, filtro por intervalo), formatos personalizados por r
 correlação + agrupamento de exceções.
 
 Prioridade: **P1** = maior impacto / custo moderado, **P2** = útil, **P3** = oportunista.
-Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = feito (Fases 10–15, ver `PLAN.md`).
+Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = feito (Fases 10–16, ver `PLAN.md`).
 
 ---
 
@@ -26,7 +26,7 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 | 2.1 | ✅ Persistir o índice de linhas em disco (cache por caminho + tamanho + mtime) | P2 | M | Evita reindexar ficheiros enormes a cada abertura do navegador; invalidar se o ficheiro encolher ou o início mudar. |
 | 2.2 | ✅ Pesquisa no navegador do ficheiro completo | P1 | M | Reutilizar `FileFullTextSearchService` com resultados incrementais e barra de progresso; "seguinte/anterior" salta no `VirtualFileLineList`. |
 | 2.3 | Filtros no navegador do ficheiro completo | P2 | L | Pede um índice de "linhas que passam o filtro" construído em background (lista de números de linha) em vez de filtrar a vista. |
-| 2.4 | Índice partilhado entre documento e navegador | P3 | M | O `FileTailSource` já conhece offsets: poderia alimentar o índice ao ler, dispensando o scan inicial para ficheiros abertos desde o início. |
+| 2.4 | ✅ Índice partilhado entre documento e navegador | P3 | M | O `FileTailSource` conta as linhas ao abrir através do índice partilhado (`FileLineIndexCache`); o navegador, o MCP e os relatórios reutilizam-no. |
 
 ## 3. UX
 
@@ -79,10 +79,9 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 ## Ordem sugerida
 
 Feitos: todos os P1 (Fase 10); 2.1, 3.2, 3.3, 3.6, 3.7, 4.2, 6.2 (Fase 11); 3.5, 3.8, 4.3, 5.1, 5.2 (Fase 12);
-1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15). Falta do 1.2 o toast real, SSH/ETW contra
+1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16). Falta do 1.2 o toast real, SSH/ETW contra
 hosts reais e o diálogo de contentores contra um Docker/Kubernetes real (nenhum dos dois está instalado na máquina de
 desenvolvimento). Restam:
 
 1. **2.3** — filtros no navegador do ficheiro completo (índice em background das linhas que passam o filtro).
-2. **2.4** — índice de linhas partilhado entre o documento e o navegador (evita o scan inicial).
-3. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
+2. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).

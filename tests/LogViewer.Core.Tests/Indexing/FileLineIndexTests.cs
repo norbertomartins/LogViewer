@@ -180,4 +180,48 @@ public sealed class FileLineIndexSearchTests
         Assert.False(LineMatcher.TryCreate(pattern, isRegex, caseSensitive: false, out _, out var error));
         Assert.False(string.IsNullOrEmpty(error));
     }
+
+    [Fact]
+    public async Task Update_Rebuilds_WhenTheFileWasReplacedWithoutShrinking()
+    {
+        using var file = new TempFileFixture();
+        file.WriteAllText("aaa\nbbb\n");
+        var index = new FileLineIndex(file.FilePath, stride: 1);
+        await index.UpdateAsync();
+
+        file.WriteAllText("xxxx\nyyyy\nzzzz\n");
+
+        Assert.Equal(LineIndexUpdate.Rebuilt, await index.UpdateAsync());
+        Assert.Equal(["xxxx", "yyyy", "zzzz"], index.ReadLines(1, 10).Select(l => l.Text));
+    }
+
+    [Fact]
+    public async Task Invalidate_MakesTheNextUpdateRebuild_EvenWhenTheStartOfTheFileIsUnchanged()
+    {
+        using var file = new TempFileFixture();
+        file.WriteAllText("aaa\n");
+        var index = new FileLineIndex(file.FilePath, stride: 1);
+        await index.UpdateAsync();
+        file.AppendText("bbb\n");
+
+        index.Invalidate();
+
+        Assert.Equal(LineIndexUpdate.Rebuilt, index.Update());
+        Assert.Equal(["aaa", "bbb"], index.ReadLines(1, 10).Select(l => l.Text));
+        Assert.Equal(LineIndexUpdate.Unchanged, index.Update());
+    }
+
+    [Fact]
+    public async Task FindTailStart_ReturnsTheFirstOfTheLastCompleteLines()
+    {
+        using var file = new TempFileFixture();
+        file.WriteAllText("l1\nl2\nl3\nl4\npartial");
+        var index = new FileLineIndex(file.FilePath, stride: 2);
+        Assert.Null(index.FindTailStart(2));
+
+        await index.UpdateAsync();
+
+        Assert.Equal((3L, 6L), index.FindTailStart(2));
+        Assert.Equal((1L, 0L), index.FindTailStart(10));
+    }
 }

@@ -82,5 +82,24 @@ public sealed class FileBrowserTests : IDisposable
         Assert.False(vm.IsSearching);
     }
 
+    [Fact]
+    public async Task Browser_ReusesTheIndexBuiltWhenTheDocumentOpenedTheFile()
+    {
+        var path = _tempDir.CreateFile("shared.log", string.Concat(Enumerable.Range(1, 3000).Select(i => $"row {i}\n")));
+        var (main, _) = MainViewModelFactory.Create(new Core.Configuration.AppSettings { RestorePreviousSessionOnStartup = false });
+        var doc = main.OpenPath(path);
+        TestDispatcher.SpinUntil(() => doc.Lines.Count >= 1000);
+        Assert.Equal(2001, doc.Lines[0].LineNumber);
+
+        using var vm = new FileBrowserViewModel(path, "shared.log", [], ThemeBaseMode.Light, 12, new FileBrowserTarget(1, null), null);
+        await vm.InitializeAsync();
+
+        // Nothing left to scan: the document's tail source already indexed the whole file.
+        Assert.Equal(0, vm.IndexProgress);
+        Assert.Equal(3000, vm.TotalLines);
+        Assert.Equal("row 1", vm.Lines[0].Text);
+        main.Dispose();
+    }
+
     public void Dispose() => _tempDir.Dispose();
 }

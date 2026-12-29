@@ -14,7 +14,7 @@ public enum LineIndexUpdate
     Unchanged,
     Grew,
 
-    /// <summary>The file shrank (truncation/rotation) and was re-indexed from scratch.</summary>
+    /// <summary>The file shrank or was replaced (truncation/rotation) and was re-indexed from scratch.</summary>
     Rebuilt,
 }
 
@@ -25,7 +25,8 @@ public enum LineIndexUpdate
 /// of checkpoints at the default stride. Reading line N seeks to the nearest checkpoint at or before it and
 /// scans forward at most <see cref="Stride"/> - 1 lines.
 /// <para>Indexing is incremental: <see cref="UpdateAsync"/> continues from where the previous call stopped, so a
-/// live-growing log only ever scans its new bytes; a file that shrank is re-indexed from the start. Reads and
+/// live-growing log only ever scans its new bytes; a file that shrank, whose first bytes changed or that was
+/// <see cref="Invalidate">invalidated</see> is re-indexed from the start. Reads and
 /// updates may run concurrently (e.g. UI-thread reads while a background update scans the tail).</para>
 /// </summary>
 public sealed partial class FileLineIndex
@@ -33,6 +34,10 @@ public sealed partial class FileLineIndex
     public const int DefaultStride = 1024;
 
     private const int ChunkSize = 256 * 1024;
+
+    /// <summary>Leading bytes remembered so an update can tell the file was replaced (rotation, rewrite) even when
+    /// the new file isn't shorter than what was indexed.</summary>
+    private const int HeadLength = 1024;
 
     private readonly object _sync = new();
     private readonly List<long> _checkpoints = [];
@@ -44,6 +49,8 @@ public sealed partial class FileLineIndex
     private long _indexedOffset;
     private long _completeLineCount;
     private long _fileLength;
+    private byte[] _head = [];
+    private volatile bool _resetRequested;
 
     public FileLineIndex(string path, int stride = DefaultStride)
     {
@@ -99,20 +106,73 @@ public sealed partial class FileLineIndex
         }
     }
 
+    /// <summary>Synchronous <see cref="UpdateAsync"/>, for callers already on a background thread (a tail source
+    /// opening a file). Scans on the calling thread.</summary>
+    public LineIndexUpdate Update(IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    {
+        _updateGate.Wait(cancellationToken);
+        try
+        {
+            return UpdateCore(progress, cancellationToken);
+        }
+        finally
+        {
+            _updateGate.Release();
+        }
+    }
+
+    /// <summary>Marks the index stale (the file was truncated, rotated or replaced): the next update re-indexes from
+    /// scratch, and an update already running stops early.</summary>
+    public void Invalidate() => _resetRequested = true;
+
+    /// <summary>
+    /// Where a tail view showing the last <paramref name="lineCount"/> complete lines (plus any unterminated last
+    /// line) starts: its first line's 1-based number and byte offset. Null before the first update.
+    /// </summary>
+    public (long LineNumber, long ByteOffset)? FindTailStart(int lineCount)
+    {
+        long first;
+        lock (_sync)
+        {
+            if (_encoding is null)
+            {
+                return null;
+            }
+
+            first = Math.Max(1, _completeLineCount - lineCount + 1);
+            if (first == 1)
+            {
+                return (1, _preambleLength);
+            }
+        }
+
+        return ReadLines(first, 1) is [var line] ? (line.LineNumber, line.ByteOffset) : null;
+    }
+
     private LineIndexUpdate UpdateCore(IProgress<double>? progress, CancellationToken cancellationToken)
     {
         using var stream = OpenShared();
         var length = stream.Length;
         var result = LineIndexUpdate.Grew;
 
+        byte[] head;
+        lock (_sync)
+        {
+            head = _head;
+        }
+
+        var headChanged = head.Length > 0 && (length < head.Length || !ReadHead(stream, head.Length).AsSpan().SequenceEqual(head));
+
         long indexedOffset;
         lock (_sync)
         {
-            if (_encoding is not null && length < _fileLength)
+            if (_encoding is not null && (_resetRequested || headChanged || length < _fileLength))
             {
                 ResetLocked();
                 result = LineIndexUpdate.Rebuilt;
             }
+
+            _resetRequested = false;
 
             if (_encoding is null && result != LineIndexUpdate.Rebuilt && TryLoadPersistedLocked(stream))
             {
@@ -121,6 +181,7 @@ public sealed partial class FileLineIndex
 
             if (_encoding is null)
             {
+                stream.Position = 0;
                 var (encoding, preambleLength) = EncodingDetector.Detect(stream);
                 _encoding = encoding;
                 _preambleLength = preambleLength;
@@ -131,10 +192,24 @@ public sealed partial class FileLineIndex
 
             if (length == _fileLength && result != LineIndexUpdate.Rebuilt)
             {
-                return LineIndexUpdate.Unchanged;
+                result = LineIndexUpdate.Unchanged;
             }
 
             indexedOffset = _indexedOffset;
+        }
+
+        if (_head.Length < Math.Min(HeadLength, length))
+        {
+            var newHead = ReadHead(stream, (int)Math.Min(HeadLength, length));
+            lock (_sync)
+            {
+                _head = newHead;
+            }
+        }
+
+        if (result == LineIndexUpdate.Unchanged)
+        {
+            return result;
         }
 
         var toScan = Math.Max(1, length - indexedOffset);
@@ -151,6 +226,12 @@ public sealed partial class FileLineIndex
             while (position < length)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (_resetRequested)
+                {
+                    // Invalidated mid-scan: what's left belongs to a different file; the next update starts over.
+                    return result;
+                }
+
 
                 var wanted = (int)Math.Min(ChunkSize, length - position);
                 var read = ReadFully(stream, buffer.AsSpan(0, wanted));
@@ -220,6 +301,7 @@ public sealed partial class FileLineIndex
         _indexedOffset = 0;
         _completeLineCount = 0;
         _fileLength = 0;
+        _head = [];
     }
 
     /// <summary>Yields, for every newline in <paramref name="chunk"/> (which starts at absolute
@@ -554,6 +636,14 @@ public sealed partial class FileLineIndex
 
         var text = encoding.GetString(bytes);
         return text.Length > 0 && text[^1] == '\r' ? text[..^1] : text;
+    }
+
+    private static byte[] ReadHead(FileStream stream, int length)
+    {
+        var head = new byte[length];
+        stream.Position = 0;
+        var read = ReadFully(stream, head);
+        return read == length ? head : head[..read];
     }
 
     private FileStream OpenShared() =>
