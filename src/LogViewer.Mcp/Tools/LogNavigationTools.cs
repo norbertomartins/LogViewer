@@ -110,11 +110,12 @@ public sealed class LogNavigationTools(IOpenDocumentCatalog documentCatalog)
         "'afterLine' on the next call. 'fileWasReset' is true when the file is now shorter than the cursor " +
         "(truncated/rotated) — the lines then restart from the beginning of the new file.")]
     public async Task<NewLinesResult> GetNewLinesSince(
-        [Description("Full path to the log file.")] string sourcePath,
+        [Description("Full path to a log file open in LogViewer.")] string sourcePath,
         [Description("Cursor from the previous call (last line number already seen), 0 for the start, -1 for the tail.")] long afterLine,
         [Description("Maximum number of lines to return.")] int maxResults,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var cap = ResponseLimits.ClampRows(maxResults);
         var index = await FileLineIndexCache.GetAsync(sourcePath, cancellationToken).ConfigureAwait(false);
         var total = index.LineCount;
@@ -139,12 +140,13 @@ public sealed class LogNavigationTools(IOpenDocumentCatalog documentCatalog)
         "read in the log's own offset. Omit 'to' to read up to the end. Untimestamped continuation lines (stack " +
         "traces) are included with their entry. Use it for 'what happened between X and Y' or 'the last N minutes'.")]
     public async Task<TimeRangeToolResult> QueryTimeRange(
-        [Description("Full path to the log file (any text format).")] string sourcePath,
+        [Description("Full path to a log file open in LogViewer (any text format).")] string sourcePath,
         [Description("Range start (see the tool description for accepted forms).")] string from,
         [Description("Range end, or null/empty for the end of the file.")] string? to,
         [Description("Maximum number of lines to return.")] int maxResults,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         if (!File.Exists(sourcePath))
         {
             return new TimeRangeToolResult(null, null, [], false, $"File not found: {sourcePath}");

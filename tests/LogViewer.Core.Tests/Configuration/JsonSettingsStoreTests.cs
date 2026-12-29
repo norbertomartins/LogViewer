@@ -1,6 +1,8 @@
 using LogViewer.Core.Configuration;
+using LogViewer.Core.Diagnostics;
 using LogViewer.Core.EventLogging;
 using LogViewer.Core.Highlighting;
+using LogViewer.Core.Tests.TestUtilities;
 
 namespace LogViewer.Core.Tests.Configuration;
 
@@ -207,4 +209,53 @@ public sealed class JsonSettingsStoreTests
 
     private static string TempSettingsPath() =>
         Path.Combine(Path.GetTempPath(), "LogViewerTests_" + Guid.NewGuid().ToString("N"), "settings.json");
+
+    [Fact]
+    public void Save_OverAnExistingFile_LeavesNoTempFiles()
+    {
+        using var fixture = new TempFileFixture("settings.json");
+        var store = new JsonSettingsStore(fixture.FilePath);
+
+        store.Save(new AppSettings());
+        store.Save(new AppSettings { Language = "pt-PT" });
+
+        Assert.Equal("pt-PT", store.Load().Language);
+        Assert.Equal([fixture.FilePath], Directory.GetFiles(Path.GetDirectoryName(fixture.FilePath)!));
+    }
+
+    [Fact]
+    public void Save_WhenTheFileCannotBeReplaced_Throws_KeepsIt_AndLeavesNoTempFiles()
+    {
+        using var fixture = new TempFileFixture("settings.json");
+        fixture.WriteAllText("{}");
+        var store = new JsonSettingsStore(fixture.FilePath);
+
+        using (new FileStream(fixture.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var error = Record.Exception(() => store.Save(new AppSettings()));
+            Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+        }
+
+        Assert.Equal("{}", File.ReadAllText(fixture.FilePath));
+        Assert.Equal([fixture.FilePath], Directory.GetFiles(Path.GetDirectoryName(fixture.FilePath)!));
+    }
+
+    [Fact]
+    public void Load_CorruptFile_KeepsACopyEachTime_LogsIt_AndReturnsDefaults()
+    {
+        using var fixture = new TempFileFixture("settings.json");
+        fixture.WriteAllText("{ not json");
+        var directory = Path.GetDirectoryName(fixture.FilePath)!;
+        var log = new ErrorLog(Path.Combine(directory, "errors.log"), "1");
+        var store = new JsonSettingsStore(fixture.FilePath, log);
+
+        var settings = store.Load();
+        store.Load();
+
+        Assert.Empty(settings.RecentSources);
+        var copies = Directory.GetFiles(directory, "settings.corrupt-*.json");
+        Assert.Equal(2, copies.Length);
+        Assert.All(copies, c => Assert.Equal("{ not json", File.ReadAllText(c)));
+        Assert.Contains("JsonException", File.ReadAllText(log.Path));
+    }
 }

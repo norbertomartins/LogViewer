@@ -441,6 +441,7 @@
     sorting is cancelled) and publishes a new row list per change; columns are built in code-behind from the chosen
     properties. A row jumps to its line, or to the whole-file browser once it left the buffer.
   Tests: 348 Core / 38 Mcp / 234 App / 44 FlaUI, all green.
+- **Robustness fixes (no new features) — done.** Whole-file readers now include a last line with no newline (live tailing still waits for it); full-file and EventLog search regexes have a 250 ms per-line timeout; search by property uses the file's detected format; `settings.json` is written via a temp file and a corrupt one is copied aside before defaults are used; unhandled errors are logged (log only) to `%LOCALAPPDATA%\LogViewer\logs\errors.log`; MCP tools only read files open in the app (`OpenFileGuard`). Verified via unit tests; no manual UI pass.
 
 ### Phase 5 verification caveat
 Every tool class is unit tested directly (bypassing the HTTP transport) against real fixture files, and

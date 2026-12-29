@@ -86,7 +86,8 @@ public sealed class WpfOpenDocumentCatalog(MainViewModel mainViewModel) : IOpenD
                 d.IsStructuredView,
                 d.BookmarkedLineNumbers,
                 d.Alerts.Snapshot(),
-                d.Notes))
+                d.Notes,
+                d.MergedFilePaths))
             .ToList();
     }
 }

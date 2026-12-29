@@ -26,7 +26,7 @@ public sealed class LogNavigationToolsTests
     {
         using var fixture = new TempFileFixture();
         fixture.WriteAllText(MinuteLog(120));
-        var tools = new LogNavigationTools(new FakeCatalog([]));
+        var tools = new LogNavigationTools(new OpenFiles(fixture.FilePath));
 
         var result = await tools.QueryTimeRange(fixture.FilePath, "2026-09-23 10:08", "10:10", 100, CancellationToken.None);
 
@@ -42,7 +42,7 @@ public sealed class LogNavigationToolsTests
     {
         using var fixture = new TempFileFixture();
         fixture.WriteAllText(MinuteLog(120));
-        var tools = new LogNavigationTools(new FakeCatalog([]));
+        var tools = new LogNavigationTools(new OpenFiles(fixture.FilePath));
 
         var lastFive = await tools.QueryTimeRange(fixture.FilePath, "-4m", null, 100, CancellationToken.None);
         Assert.Equal(5, lastFive.Lines.Count(l => l.Text.Contains("tick", StringComparison.Ordinal)));
@@ -62,7 +62,7 @@ public sealed class LogNavigationToolsTests
     {
         using var fixture = new TempFileFixture();
         fixture.WriteAllText("a\nb\nc\nd\ne\n");
-        var tools = new LogNavigationTools(new FakeCatalog([]));
+        var tools = new LogNavigationTools(new OpenFiles(fixture.FilePath));
 
         var first = await tools.GetNewLinesSince(fixture.FilePath, 0, 3, CancellationToken.None);
         Assert.Equal(["a", "b", "c"], first.Lines.Select(l => l.Text));

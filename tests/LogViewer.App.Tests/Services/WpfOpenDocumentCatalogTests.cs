@@ -1,5 +1,8 @@
+using System.IO;
+using System.IO.Compression;
 using LogViewer.App.Services;
 using LogViewer.App.Tests.TestUtilities;
+using LogViewer.Mcp;
 
 namespace LogViewer.App.Tests.Services;
 
@@ -58,6 +61,41 @@ public sealed class WpfOpenDocumentCatalogTests : IDisposable
         Assert.Contains("not open", catalog.AddBookmark(closed, 1));
         Assert.Contains("not open", catalog.AddNote(closed, 1, "a", "[AI] x"));
         Assert.Empty(doc.BookmarkedLineNumbers);
+        main.Dispose();
+    }
+
+    [Fact]
+    public void CompressedLog_ReportsAPathThatIsReadableByTheMcpTools()
+    {
+        var path = _tempDir.CreateFile("app.log.gz", string.Empty);
+        using (var gzip = new GZipStream(File.Create(path), CompressionMode.Compress))
+        {
+            gzip.Write("INFO packed\n"u8);
+        }
+
+        var (main, _) = MainViewModelFactory.Create(annotationStore: new InMemoryAnnotationStore());
+        main.OpenPath(path);
+        var catalog = new WpfOpenDocumentCatalog(main);
+
+        var reported = Assert.Single(catalog.GetOpenDocuments());
+
+        var readable = OpenFileGuard.Require(catalog, reported.SourcePath);
+        Assert.Equal(reported.SearchableFilePath, readable);
+        Assert.Equal("INFO packed\n", File.ReadAllText(readable));
+        main.Dispose();
+    }
+
+    [Fact]
+    public void MergedView_ReportsItsComponentFiles()
+    {
+        var first = _tempDir.CreateFile("a.log", "a\n");
+        var second = _tempDir.CreateFile("b.log", "b\n");
+        var (main, _) = MainViewModelFactory.Create(annotationStore: new InMemoryAnnotationStore());
+        main.OpenMergedFiles([first, second]);
+        var catalog = new WpfOpenDocumentCatalog(main);
+
+        Assert.Equal([first, second], Assert.Single(catalog.GetOpenDocuments()).MergedFilePaths);
+        Assert.Equal(second, OpenFileGuard.Require(catalog, second));
         main.Dispose();
     }
 

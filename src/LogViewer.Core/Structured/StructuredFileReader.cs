@@ -50,5 +50,10 @@ public static class StructuredFileReader
                 }
             }
         }
+
+        if (splitter.Flush() is { } last && parser.TryParse(last, out var lastEvent) && lastEvent is not null)
+        {
+            yield return (lineNumber + 1, lastEvent);
+        }
     }
 }

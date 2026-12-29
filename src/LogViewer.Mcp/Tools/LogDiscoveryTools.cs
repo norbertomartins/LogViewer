@@ -13,22 +13,24 @@ public sealed class LogDiscoveryTools(IOpenDocumentCatalog documentCatalog, ILin
     [Description(
         "Lists the log documents currently open/tailed in the running LogViewer app, with their file paths, " +
         "titles, source kind, and whether each is the active tab. Call this first to discover what's available " +
-        "without asking the user for a path.")]
+        "without asking the user for a path. The other tools can only read the files listed here.")]
     public IReadOnlyList<OpenDocumentSummary> ListOpenDocuments()
     {
         return documentCatalog.GetOpenDocuments()
-            .Select(d => new OpenDocumentSummary(d.SourcePath, d.SearchableFilePath, d.Title, d.Kind.ToString(), d.IsActive, d.IsStructuredView))
+            .Select(d => new OpenDocumentSummary(
+                d.SourcePath, d.SearchableFilePath, d.Title, d.Kind.ToString(), d.IsActive, d.IsStructuredView, d.MergedFilePaths))
             .ToList();
     }
 
     [McpServerTool(Name = "logs_describe_source")]
     [Description(
-        "Inspects a log file on disk: whether it exists, its size, last-write time, whether it looks like " +
+        "Inspects a log file that is open in LogViewer: whether it exists, its size, last-write time, whether it looks like " +
         "structured Serilog JSON output, and a small sample of its first lines.")]
     public async Task<DescribeSourceResult> DescribeSource(
-        [Description("Full path to the log file.")] string sourcePath,
+        [Description("Full path to a log file open in LogViewer.")] string sourcePath,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         if (!File.Exists(sourcePath))
         {
             return new DescribeSourceResult(false, null, null, false, []);
@@ -46,13 +48,14 @@ public sealed class LogDiscoveryTools(IOpenDocumentCatalog documentCatalog, ILin
 
     [McpServerTool(Name = "logs_list_structured_properties")]
     [Description(
-        "Samples a structured (Serilog JSON) log file and lists the distinct property names seen, so an agent " +
+        "Samples a structured (Serilog JSON) log file open in LogViewer and lists the distinct property names seen, so an agent " +
         "can discover valid propertyName values for logs_top_property_values/logs_search before guessing.")]
     public async Task<IReadOnlyList<string>> ListStructuredProperties(
-        [Description("Full path to the log file.")] string sourcePath,
+        [Description("Full path to a log file open in LogViewer.")] string sourcePath,
         [Description("Number of lines to sample from the start of the file (default 2000, max 20000).")] int sampleSize,
         CancellationToken cancellationToken)
     {
+        sourcePath = OpenFileGuard.Require(documentCatalog, sourcePath);
         var effectiveSampleSize = Math.Clamp(sampleSize <= 0 ? 2000 : sampleSize, 1, 20_000);
         var properties = new SortedSet<string>(StringComparer.Ordinal);
 

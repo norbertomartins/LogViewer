@@ -145,7 +145,16 @@ public static class LogLineParsers
                 }
             }
 
-            return Detect(sample);
+            // A short sample means the loop ran out of file, so an unterminated last line may count too — but only to
+            // help: in a live file it can be half-written, which must not spoil what the complete lines show.
+            var detected = Detect(sample);
+            if (detected is null && sample.Count < maxLines && splitter.Flush() is { } last)
+            {
+                sample.Add(last);
+                detected = Detect(sample);
+            }
+
+            return detected;
         }
         catch (IOException)
         {

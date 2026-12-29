@@ -32,7 +32,7 @@ public sealed class LogAnnotationWriteToolsTests
         fixture.WriteAllText("first\nsecond\nthird\n");
         var writer = new RecordingWriter();
 
-        var result = await new LogAnnotationWriteTools(writer).AddBookmark(fixture.FilePath, 2, CancellationToken.None);
+        var result = await new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath), writer).AddBookmark(fixture.FilePath, 2, CancellationToken.None);
 
         Assert.True(result.Written);
         Assert.Equal("second", result.LineText);
@@ -47,7 +47,7 @@ public sealed class LogAnnotationWriteToolsTests
         fixture.WriteAllText("first\nsecond\n");
         var writer = new RecordingWriter();
 
-        var result = await new LogAnnotationWriteTools(writer).AddNote(fixture.FilePath, 1, "  first failure\nof the storm ", CancellationToken.None);
+        var result = await new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath), writer).AddNote(fixture.FilePath, 1, "  first failure\nof the storm ", CancellationToken.None);
 
         Assert.True(result.Written);
         Assert.Equal(["note 1 [first] [AI] first failure of the storm"], writer.Calls);
@@ -60,7 +60,7 @@ public sealed class LogAnnotationWriteToolsTests
         fixture.WriteAllText("first\n");
         var writer = new RecordingWriter();
 
-        await new LogAnnotationWriteTools(writer).AddNote(fixture.FilePath, 1, new string('x', 2000), CancellationToken.None);
+        await new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath), writer).AddNote(fixture.FilePath, 1, new string('x', 2000), CancellationToken.None);
 
         var call = Assert.Single(writer.Calls);
         Assert.EndsWith(new string('x', LogAnnotationWriteTools.MaxNoteLength) + "…", call);
@@ -74,7 +74,7 @@ public sealed class LogAnnotationWriteToolsTests
         using var fixture = new TempFileFixture();
         fixture.WriteAllText("a\nb\nc\n");
         var writer = new RecordingWriter();
-        var tools = new LogAnnotationWriteTools(writer);
+        var tools = new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath), writer);
 
         var bookmark = await tools.AddBookmark(fixture.FilePath, lineNumber, CancellationToken.None);
         var note = await tools.AddNote(fixture.FilePath, lineNumber, "x", CancellationToken.None);
@@ -91,9 +91,9 @@ public sealed class LogAnnotationWriteToolsTests
         using var fixture = new TempFileFixture();
         fixture.WriteAllText("a\n");
 
-        var empty = await new LogAnnotationWriteTools(new RecordingWriter()).AddNote(fixture.FilePath, 1, "   ", CancellationToken.None);
-        var missing = await new LogAnnotationWriteTools(new RecordingWriter()).AddBookmark(fixture.FilePath + ".nope", 1, CancellationToken.None);
-        var notOpen = await new LogAnnotationWriteTools(new RecordingWriter("not open")).AddBookmark(fixture.FilePath, 1, CancellationToken.None);
+        var empty = await new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath), new RecordingWriter()).AddNote(fixture.FilePath, 1, "   ", CancellationToken.None);
+        var missing = await new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath + ".nope"), new RecordingWriter()).AddBookmark(fixture.FilePath + ".nope", 1, CancellationToken.None);
+        var notOpen = await new LogAnnotationWriteTools(new OpenFiles(fixture.FilePath), new RecordingWriter("not open")).AddBookmark(fixture.FilePath, 1, CancellationToken.None);
 
         Assert.Equal("The note is empty.", empty.Error);
         Assert.StartsWith("File not found", missing.Error);

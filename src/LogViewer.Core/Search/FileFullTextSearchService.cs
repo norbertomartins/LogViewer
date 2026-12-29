@@ -15,6 +15,9 @@ public sealed class FileFullTextSearchService : IFullTextSearchService
 {
     private const int ReadBufferSize = 64 * 1024;
 
+    // Same per-line limit and "timeout is no match" behavior as LineMatcher.
+    internal static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(250);
+
     public async IAsyncEnumerable<SearchResult> SearchAsync(
         string sourcePath,
         string pattern,
@@ -35,7 +38,7 @@ public sealed class FileFullTextSearchService : IFullTextSearchService
         // common case. Compiled pays off only when the same Regex instance is matched many times, which is
         // the pattern EventLogFilterEvaluator's per-rule cache exploits, not this one-shot usage.
         Regex? regex = isRegex
-            ? new Regex(pattern, isCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase)
+            ? new Regex(pattern, isCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase, MatchTimeout)
             : null;
         var comparison = isCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
@@ -43,22 +46,28 @@ public sealed class FileFullTextSearchService : IFullTextSearchService
         var (encoding, preambleLength) = EncodingDetector.Detect(stream);
         stream.Position = preambleLength;
 
+        // Property search needs the file's own format; Serilog when nothing is detected.
+        var parser = string.IsNullOrEmpty(propertyName)
+            ? null
+            : LogLineParsers.Create(LogLineParsers.DetectFile(sourcePath)) ?? new SerilogLogLineParser();
+
         var splitter = new LineSplitter(encoding);
         var buffer = new byte[ReadBufferSize];
         var lineNumber = 0L;
         var offset = (long)preambleLength;
 
+        var chunkOffset = offset;
         int read;
         while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
         {
-            var chunkOffset = offset;
+            chunkOffset = offset;
             var lines = splitter.Append(buffer.AsSpan(0, read));
             foreach (var text in lines)
             {
                 lineNumber++;
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (IsMatch(text, pattern, regex, comparison, propertyName))
+                if (IsMatch(text, pattern, regex, comparison, propertyName, parser))
                 {
                     yield return new SearchResult(lineNumber, chunkOffset, text);
                 }
@@ -66,26 +75,45 @@ public sealed class FileFullTextSearchService : IFullTextSearchService
 
             offset += read;
         }
+
+        if (splitter.Flush() is { } last && IsMatch(last, pattern, regex, comparison, propertyName, parser))
+        {
+            yield return new SearchResult(lineNumber + 1, chunkOffset, last);
+        }
     }
 
-    private static bool IsMatch(string text, string pattern, Regex? regex, StringComparison comparison, string? propertyName)
+    private static bool IsMatch(
+        string text, string pattern, Regex? regex, StringComparison comparison, string? propertyName, ILogLineParser? parser)
     {
-        if (string.IsNullOrEmpty(propertyName))
+        var candidate = text;
+        if (parser is not null)
         {
-            return regex is not null ? regex.IsMatch(text) : text.Contains(pattern, comparison);
+            if (!parser.TryParse(text, out var evt) || evt is null)
+            {
+                return false;
+            }
+
+            var value = StructuredFieldResolver.Resolve(evt, propertyName!);
+            if (value is null)
+            {
+                return false;
+            }
+
+            candidate = value;
         }
 
-        if (!SerilogEventParser.TryParse(text, out var evt))
+        if (regex is null)
+        {
+            return candidate.Contains(pattern, comparison);
+        }
+
+        try
+        {
+            return regex.IsMatch(candidate);
+        }
+        catch (RegexMatchTimeoutException)
         {
             return false;
         }
-
-        var candidate = StructuredFieldResolver.Resolve(evt, propertyName);
-        if (candidate is null)
-        {
-            return false;
-        }
-
-        return regex is not null ? regex.IsMatch(candidate) : candidate.Contains(pattern, comparison);
     }
 }

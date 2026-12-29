@@ -21,7 +21,7 @@ public sealed class LogPatternToolsTests
             string.Empty,
         ]));
 
-        var tools = new LogPatternTools(new FilePatternFrequencyAnalyzer());
+        var tools = new LogPatternTools(new OpenFiles(fixture.FilePath), new FilePatternFrequencyAnalyzer());
 
         var result = await tools.TopErrorSources(fixture.FilePath, callSiteProperty: null, minLevel: null, topN: 10, CancellationToken.None);
 
@@ -38,7 +38,7 @@ public sealed class LogPatternToolsTests
         var line = $"{{\"@t\":\"2026-01-01T00:00:00Z\",\"@l\":\"Error\",\"@m\":\"Payment failed\",\"@x\":{JsonSerializer.Serialize(exceptionText)}}}";
         fixture.WriteAllText(line + "\n");
 
-        var tools = new LogPatternTools(new FilePatternFrequencyAnalyzer());
+        var tools = new LogPatternTools(new OpenFiles(fixture.FilePath), new FilePatternFrequencyAnalyzer());
 
         var result = await tools.TopErrorSources(fixture.FilePath, callSiteProperty: null, minLevel: null, topN: 10, CancellationToken.None);
 
@@ -53,7 +53,7 @@ public sealed class LogPatternToolsTests
         var longMessage = new string('x', 5000);
         fixture.WriteAllText($"{{\"@t\":\"2026-01-01T00:00:00Z\",\"@m\":{JsonSerializer.Serialize(longMessage)}}}\n");
 
-        var tools = new LogPatternTools(new FilePatternFrequencyAnalyzer());
+        var tools = new LogPatternTools(new OpenFiles(fixture.FilePath), new FilePatternFrequencyAnalyzer());
 
         var result = await tools.TopPatterns(fixture.FilePath, minLevel: null, topN: 10, CancellationToken.None);
 
@@ -74,7 +74,7 @@ public sealed class LogPatternToolsTests
             string.Empty,
         ]));
 
-        var tools = new LogPatternTools(new FilePatternFrequencyAnalyzer());
+        var tools = new LogPatternTools(new OpenFiles(fixture.FilePath), new FilePatternFrequencyAnalyzer());
 
         var result = await tools.TopPropertyValues(fixture.FilePath, "UserId", minLevel: null, topN: 10, CancellationToken.None);
 

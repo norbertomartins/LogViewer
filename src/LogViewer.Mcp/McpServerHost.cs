@@ -71,6 +71,9 @@ public sealed class McpServerHost : IAsyncDisposable
     /// configured port is already in use) — the caller decides how to surface this non-fatally.</summary>
     public string? StartupError { get; private set; }
 
+    /// <summary>The exception behind <see cref="StartupError"/>, for the error log.</summary>
+    public Exception? StartupException { get; private set; }
+
     public async Task<bool> StartAsync(CancellationToken cancellationToken)
     {
         try
@@ -81,6 +84,7 @@ public sealed class McpServerHost : IAsyncDisposable
         catch (Exception ex)
         {
             StartupError = ex.Message;
+            StartupException = ex;
             return false;
         }
     }

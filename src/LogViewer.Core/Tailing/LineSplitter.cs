@@ -66,6 +66,34 @@ public sealed class LineSplitter
         return lines;
     }
 
+    /// <summary>
+    /// Ends the stream: returns the text after the last newline (without a trailing '\r'), or null when there is
+    /// none, and resets the splitter. For one-shot readers at end of file; live tailing must not call this, since
+    /// the rest of the line may still be written.
+    /// </summary>
+    public string? Flush()
+    {
+        // The decoder may still hold an incomplete multi-byte sequence, which comes out as a replacement character.
+        var maxCharCount = _encoding.GetMaxCharCount(0);
+        if (_charBuffer.Length < maxCharCount)
+        {
+            _charBuffer = new char[maxCharCount];
+        }
+
+        var charCount = _decoder.GetChars([], _charBuffer, flush: true);
+        _pending.Append(_charBuffer, 0, charCount);
+
+        string? last = null;
+        if (_pending.Length > 0)
+        {
+            var length = _pending[^1] == '\r' ? _pending.Length - 1 : _pending.Length;
+            last = _pending.ToString(0, length);
+        }
+
+        Reset();
+        return last;
+    }
+
     /// <summary>Discards any buffered partial line and decoder state, e.g. after a truncation/rotation reset.</summary>
     public void Reset()
     {

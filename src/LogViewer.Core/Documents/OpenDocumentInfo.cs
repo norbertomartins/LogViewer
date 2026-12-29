@@ -8,7 +8,7 @@ namespace LogViewer.Core.Documents;
 /// layer's document collection so MCP tools can discover what's available without a WPF dependency.
 /// <paramref name="BookmarkedLineNumbers"/> are the user's bookmarks (absolute line numbers, ascending);
 /// <paramref name="RecentAlerts"/> the alerts the document raised, oldest first; <paramref name="Notes"/> the user's
-/// line notes (by line number).</summary>
+/// line notes (by line number); <paramref name="MergedFilePaths"/> the component files of a merged view.</summary>
 public sealed record OpenDocumentInfo(
     string SourcePath,
     string? SearchableFilePath,
@@ -18,4 +18,5 @@ public sealed record OpenDocumentInfo(
     bool IsStructuredView,
     IReadOnlyList<long>? BookmarkedLineNumbers = null,
     IReadOnlyList<AlertRecord>? RecentAlerts = null,
-    IReadOnlyList<LineAnnotation>? Notes = null);
+    IReadOnlyList<LineAnnotation>? Notes = null,
+    IReadOnlyList<string>? MergedFilePaths = null);

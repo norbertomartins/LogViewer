@@ -22,7 +22,7 @@ public sealed class LogBlockToolsTests
         ]));
 
         var scanService = new FileBlockScanService();
-        var tools = new LogBlockTools(scanService, new SimilarBlockFinder(scanService));
+        var tools = new LogBlockTools(new OpenFiles(fixture.FilePath), scanService, new SimilarBlockFinder(scanService));
 
         var result = await tools.ScanBlocks(fixture.FilePath, "correlation", "TraceId", null, null, maxBlocks: 10, CancellationToken.None);
 
@@ -40,7 +40,7 @@ public sealed class LogBlockToolsTests
         fixture.WriteAllText(Clef("2026-01-01T00:00:00Z", "Information", "start", "abc") + "\n");
 
         var scanService = new FileBlockScanService();
-        var tools = new LogBlockTools(scanService, new SimilarBlockFinder(scanService));
+        var tools = new LogBlockTools(new OpenFiles(fixture.FilePath), scanService, new SimilarBlockFinder(scanService));
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             tools.ScanBlocks(fixture.FilePath, "correlation", null, null, null, maxBlocks: 10, CancellationToken.None));
@@ -66,7 +66,7 @@ public sealed class LogBlockToolsTests
         ]));
 
         var scanService = new FileBlockScanService();
-        var tools = new LogBlockTools(scanService, new SimilarBlockFinder(scanService));
+        var tools = new LogBlockTools(new OpenFiles(anchorFixture.FilePath, targetFixture.FilePath), scanService, new SimilarBlockFinder(scanService));
 
         var result = await tools.FindSimilarBlocks(
             anchorFixture.FilePath, anchorLineNumber: 1, targetFixture.FilePath, "correlation", "TraceId", null, null, topN: 5, CancellationToken.None);

@@ -15,7 +15,7 @@ public sealed class LogExceptionToolsTests
             $"2026-01-01 00:00:{i % 60:00} ERROR attempt {i}\nSystem.TimeoutException: timed out after {i}ms\n   at Db.Query() in C:\\src\\Db.cs:line {i}\n"));
         fixture.WriteAllText(content + "System.IO.IOException: disk\n   at Io.Write()\n");
 
-        var tools = new LogExceptionTools();
+        var tools = new LogExceptionTools(new OpenFiles(fixture.FilePath));
         var result = await tools.ExceptionGroups(fixture.FilePath, topN: 1, CancellationToken.None);
 
         var group = Assert.Single(result);

@@ -129,16 +129,26 @@ public sealed partial class ExceptionGrouper
             var splitter = new LineSplitter(encoding);
             var buffer = new byte[64 * 1024];
             long lineNumber = 0;
+            void AddLine(string text)
+            {
+                lineNumber++;
+                var structured = parser is not null && parser.TryParse(text, out var evt) ? evt : null;
+                grouper.Add(new ExceptionScanLine(lineNumber, text, structured, structured?.Timestamp ?? MergedTimestampExtractor.TryExtract(text)));
+            }
+
             int read;
             while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (var text in splitter.Append(buffer.AsSpan(0, read)))
                 {
-                    lineNumber++;
-                    var structured = parser is not null && parser.TryParse(text, out var evt) ? evt : null;
-                    grouper.Add(new ExceptionScanLine(lineNumber, text, structured, structured?.Timestamp ?? MergedTimestampExtractor.TryExtract(text)));
+                    AddLine(text);
                 }
+            }
+
+            if (splitter.Flush() is { } last)
+            {
+                AddLine(last);
             }
 
             return grouper.Complete();
