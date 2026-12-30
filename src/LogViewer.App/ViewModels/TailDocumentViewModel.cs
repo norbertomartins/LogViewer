@@ -25,7 +25,7 @@ namespace LogViewer.App.ViewModels;
 /// <see cref="ITailSource"/>, its <see cref="RingLineBuffer"/>, a <see cref="HighlightEngine"/> and a
 /// <see cref="BookmarkManager"/>.
 /// </summary>
-public sealed partial class TailDocumentViewModel : ObservableObject, IDisposable
+public sealed partial class TailDocumentViewModel : ObservableObject, IDisposable, IRedactedCopyHost
 {
     private readonly ITailSource _source;
     private readonly bool _isMergedSource;
@@ -1394,6 +1394,11 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
 
     [RelayCommand]
     private void ExportIncidentReport() => IncidentReportRequested?.Invoke();
+
+    /// <summary>How text copied or exported from this document is redacted; attached by the shell.</summary>
+    public RedactionService Redaction { get; private set; } = RedactionService.Off;
+
+    public void AttachRedaction(RedactionService redaction) => Redaction = redaction;
 
     public void AttachAnnotationStore(ILineAnnotationStore store)
     {

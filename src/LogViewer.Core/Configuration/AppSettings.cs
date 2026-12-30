@@ -1,5 +1,6 @@
 using LogViewer.Core.ExternalTools;
 using LogViewer.Core.Highlighting;
+using LogViewer.Core.Redaction;
 using LogViewer.Core.Structured;
 using LogViewer.Core.Theming;
 
@@ -11,7 +12,7 @@ namespace LogViewer.Core.Configuration;
 /// </summary>
 public sealed class AppSettings
 {
-    public int SchemaVersion { get; set; } = 19;
+    public int SchemaVersion { get; set; } = 20;
 
     public WindowModeKind DefaultWindowMode { get; set; } = WindowModeKind.Tabbed;
 
@@ -36,6 +37,9 @@ public sealed class AppSettings
 
     /// <summary>Named filter combinations applicable to any document (see <see cref="FilterView"/>).</summary>
     public List<FilterView> FilterViews { get; set; } = [];
+
+    /// <summary>Hiding of sensitive data in exports, copies and incident reports. Disabled by default.</summary>
+    public RedactionSettings Redaction { get; set; } = new();
 
     public WindowLayoutSettings Layout { get; set; } = new();
 

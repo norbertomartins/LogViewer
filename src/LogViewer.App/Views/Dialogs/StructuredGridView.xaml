@@ -69,7 +69,7 @@
                   CanUserSortColumns="True" CanUserReorderColumns="True" HeadersVisibility="Column"
                   EnableRowVirtualization="True" EnableColumnVirtualization="True"
                   FontFamily="Consolas" AutomationProperties.AutomationId="StructuredGrid"
-                  Sorting="OnSorting" MouseDoubleClick="OnGridDoubleClick"
+                  Sorting="OnSorting" CopyingRowClipboardContent="OnCopyingRow" MouseDoubleClick="OnGridDoubleClick"
                   PreviewMouseRightButtonDown="OnGridPreviewRightClick">
             <DataGrid.ContextMenu>
                 <ContextMenu Opened="OnContextMenuOpened">

@@ -592,6 +592,18 @@ Jump-to-highlight and bookmark navigation use `SortedSet<long>` indices of line 
 
 `%LOCALAPPDATA%\LogViewer\settings.json` via `ISettingsStore`/`JsonSettingsStore` (`System.Text.Json`, injected path provider for testability). Persists global highlight rules, external tools, recent/open tail sources, window layout/mode (including bounds and the AvalonDock docking-layout XML as of Phase 4), ring buffer capacity, UI refresh interval, and a `SchemaVersion` (now 2) for forward-compatible migration.
 
+## Hiding Sensitive Data on Export (ROADMAP 7.3)
+
+`LogViewer.Core/Redaction` replaces secrets, emails, IP addresses and user-rule matches with numbered placeholders. Settings are `AppSettings.Redaction` (schema v20), off by default; off means the previous behavior, without a preview.
+
+- **One `Redactor` per operation**, so equal values share a placeholder (`[IP-1]`) and lines stay correlatable. All detectors run on the original text; overlapping spans are merged before replacing.
+- **Two passes**: secrets found anywhere in the operation (8+ characters) are hidden on every line of it, not only where their key appears.
+- **Redact data, not rendered output**: `IncidentReportRedaction` runs before Markdown/HTML escaping, and structured events are redacted per field so the JSON stays valid. Values of sensitively named properties are also removed from the message and exception.
+- **Fail closed**: an invalid rule aborts the operation; a regex timeout hides the whole line, and too many of those abort. The original text is never the fallback.
+- `RedactionService` (App) is the only route for log text to the clipboard and exported files (the incident report writes its own, already redacted, file). `RedactedCopy` covers native copying from read-only text boxes and cancels dragging text out. New export or copy features must go through them.
+- The file preview is exactly what gets written. For reports it shows the Markdown; HTML is rendered from the same redacted report.
+- Known limits: secrets with no telling key or known shape, user names in paths, external tools and MCP responses (ROADMAP 7.5).
+
 ## External Tools, Search, and Per-Document Customization (Phase 3)
 
 `ExternalToolLauncher` (Core) substitutes `{FilePath}`/`{LineNumber}`/`{LineText}` into a tool's argument template and runs it via `Process.Start`, never throwing — failures surface through the same `StatusMessage` pattern as tailing errors. Tools are invoked manually (`TailDocumentView`'s "Run Tool" toolbar menu, or a per-tool `KeyBinding` rebuilt in `MainWindow` whenever the tool set changes) or automatically when a line matches a highlight rule a tool is configured to auto-trigger on (throttled to one launch per tool per 2 seconds so a burst of matching lines can't spawn a process storm).

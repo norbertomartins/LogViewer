@@ -1,4 +1,5 @@
 <Window x:Class="LogViewer.App.Views.Dialogs.ExceptionGroupsView"
+        xmlns:services="clr-namespace:LogViewer.App.Services"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:LogViewer.App.Localization"
@@ -68,7 +69,7 @@
             </DockPanel>
             <DockPanel Grid.Column="1">
                 <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Exceptions_Sample}" FontWeight="Bold" Margin="0,0,0,4" />
-                <TextBox Text="{Binding SelectedGroup.SampleText, Mode=OneWay}" IsReadOnly="True"
+                <TextBox Text="{Binding SelectedGroup.SampleText, Mode=OneWay}" services:RedactedCopy.IsEnabled="True" services:RedactedCopy.Host="{Binding}" IsReadOnly="True"
                          FontFamily="Consolas" FontSize="11" TextWrapping="NoWrap"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
             </DockPanel>

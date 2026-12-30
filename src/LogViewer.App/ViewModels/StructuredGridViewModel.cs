@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Threading;
@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogViewer.App.Localization;
 using LogViewer.App.Models;
+using LogViewer.Core.Redaction;
 using LogViewer.Core.Structured;
 using LogViewer.Core.Tailing;
 
@@ -264,6 +265,70 @@ public sealed partial class StructuredGridViewModel : ObservableObject, IDisposa
         row with { Values = [.. VisiblePropertyColumns.Select(name => row.Event.Properties.GetValueOrDefault(name))] };
 
     /// <summary>The text of <paramref name="row"/>'s cell in <paramref name="column"/> (a column key or property name).</summary>
+    public Task CopyValue(StructuredGridRow row, string column, string value)
+    {
+        return _document.Redaction.CopyAsync(
+            r => r is null ? value : r.RedactField(column, value, row.Event), itemCount: 1, doneMessage: null, status => StatusMessage = status);
+    }
+
+    private Redactor? _rowRedactor;
+
+    /// <summary>Starts a copy of the grid's rows: one redactor for all of them, so that placeholders are numbered
+    /// across the whole copy.</summary>
+    public void BeginRowCopy(IEnumerable<StructuredGridRow> rows)
+    {
+        _rowRedactor = null;
+        try
+        {
+            _rowRedactor = _document.Redaction.CreateRedactor();
+            if (_rowRedactor is not null)
+            {
+                foreach (var row in rows)
+                {
+                    _rowRedactor.Collect(row.Event);
+                }
+            }
+        }
+        catch (RedactionException)
+        {
+            // RedactRowCopy finds no redactor, fails the same way and empties the rows.
+            _rowRedactor = null;
+        }
+    }
+
+    /// <summary>Redacts, cell by cell, a row the grid is about to put on the clipboard. On failure the row is emptied.</summary>
+    public void RedactRowCopy(System.Windows.Controls.DataGridRowClipboardEventArgs e)
+    {
+        if (!_document.Redaction.IsEnabled || e.IsColumnHeadersRow || e.Item is not StructuredGridRow row)
+        {
+            return;
+        }
+
+        try
+        {
+            var redactor = _rowRedactor ??= _document.Redaction.CreateRedactor()!;
+            for (var i = 0; i < e.ClipboardRowContent.Count; i++)
+            {
+                var cell = e.ClipboardRowContent[i];
+                var column = cell.Column.SortMemberPath;
+                if (column == LineColumn || column == TimeColumn || cell.Content?.ToString() is not { } value)
+                {
+                    continue;
+                }
+
+                e.ClipboardRowContent[i] = new System.Windows.Controls.DataGridClipboardCellContent(
+                    cell.Item, cell.Column, redactor.RedactField(column, value, row.Event));
+            }
+
+            StatusMessage = Services.RedactionService.WithHiddenCount(null, redactor);
+        }
+        catch (Exception ex)
+        {
+            e.ClipboardRowContent.Clear();
+            StatusMessage = Localization.Loc.Format("Vm_Redaction_Failed", ex.Message);
+        }
+    }
+
     public static string? CellValue(StructuredGridRow row, string column) => column switch
     {
         LineColumn => row.LineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),

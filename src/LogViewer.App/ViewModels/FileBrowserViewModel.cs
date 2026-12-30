@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LogViewer.App.Services;
 using LogViewer.App.Controls;
 using LogViewer.App.Localization;
 using LogViewer.App.Models;
@@ -558,22 +559,18 @@ public sealed partial class FileBrowserViewModel : ObservableObject, IDisposable
         StatusMessage = _showInDocument(SelectedLine.LineNumber) ? null : Loc.Get("Vm_Browser_NotInBuffer");
     }
 
+    /// <summary>How the copied line is redacted; set by the shell.</summary>
+    public RedactionService Redaction { get; set; } = RedactionService.Off;
+
     [RelayCommand]
-    private void CopySelected()
+    private Task CopySelected()
     {
-        if (SelectedLine is null)
+        if (SelectedLine is not { Text: var text })
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        try
-        {
-            System.Windows.Clipboard.SetText(SelectedLine.Text);
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
-        {
-            StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
+        return Redaction.CopyAsync(r => r is null ? text : r.RedactLine(text), itemCount: 1, doneMessage: null, status => StatusMessage = status, textSize: text.Length);
     }
 
     // --- Filter: show only some of the file's lines -----------------------------------------------

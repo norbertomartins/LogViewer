@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogViewer.App.Localization;
+using LogViewer.App.Services;
 using LogViewer.Core.Structured;
 
 namespace LogViewer.App.ViewModels;
@@ -80,10 +81,13 @@ public sealed record SampleParseRow(string Line, bool Matched, string? Timestamp
 /// and see live how every sample line (prefilled from the active document) parses — timestamp, level, message
 /// and extra properties — before saving.
 /// </summary>
-public sealed partial class CustomFormatsEditorViewModel : ObservableObject
+public sealed partial class CustomFormatsEditorViewModel : ObservableObject, IRedactedCopyHost
 {
-    public CustomFormatsEditorViewModel(IEnumerable<CustomLogFormat> formats, IEnumerable<string>? sampleLines = null)
+    public CustomFormatsEditorViewModel(
+        IEnumerable<CustomLogFormat> formats, IEnumerable<string>? sampleLines = null, RedactionService? redaction = null)
     {
+        // The sample is made of real log lines, so copying it is redacted like copying the lines.
+        Redaction = redaction ?? RedactionService.Off;
         Formats = new ObservableCollection<CustomFormatItemViewModel>(formats.Select(f => new CustomFormatItemViewModel(f)));
         foreach (var item in Formats)
         {
@@ -95,6 +99,11 @@ public sealed partial class CustomFormatsEditorViewModel : ObservableObject
     }
 
     public ObservableCollection<CustomFormatItemViewModel> Formats { get; }
+
+    public RedactionService Redaction { get; }
+
+    [ObservableProperty]
+    private string? _statusMessage;
 
     public IReadOnlyList<CustomLogFormat> Examples => CustomLogFormatExamples.All;
 

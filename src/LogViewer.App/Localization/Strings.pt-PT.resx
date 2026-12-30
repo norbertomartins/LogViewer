@@ -759,4 +759,42 @@
   <data name="Vm_Browser_FilterEmpty" xml:space="preserve"><value>Nenhuma linha passa o filtro.</value></data>
   <data name="Vm_Browser_LineFiltered" xml:space="preserve"><value>A linha {0} está oculta pelo filtro — a mostrar a linha {1}.</value></data>
   <data name="Vm_Browser_FilterStillRunning" xml:space="preserve"><value>O filtro ainda está a correr — a contagem só abrange as linhas já filtradas.</value></data>
+  <data name="Menu_Tools_SensitiveData" xml:space="preserve"><value>_Dados sensíveis…</value></data>
+  <data name="Palette_SensitiveData" xml:space="preserve"><value>Dados sensíveis…</value></data>
+  <data name="Redaction_Title" xml:space="preserve"><value>Dados sensíveis</value></data>
+  <data name="Redaction_Enabled" xml:space="preserve"><value>Ocultar dados sensíveis ao copiar e exportar</value></data>
+  <data name="Redaction_Hint" xml:space="preserve"><value>Aplica-se às exportações, às cópias e ao relatório de incidente. A deteção não é perfeita: verifique o resultado antes de o partilhar. As ferramentas externas e o servidor MCP recebem o texto original.</value></data>
+  <data name="Redaction_Secrets" xml:space="preserve"><value>Tokens, palavras-passe e chaves</value></data>
+  <data name="Redaction_Emails" xml:space="preserve"><value>Endereços de e-mail</value></data>
+  <data name="Redaction_Ips" xml:space="preserve"><value>Endereços IP</value></data>
+  <data name="Redaction_Rules" xml:space="preserve"><value>Regras próprias</value></data>
+  <data name="Redaction_AddRule" xml:space="preserve"><value>Adicionar</value></data>
+  <data name="Redaction_RemoveRule" xml:space="preserve"><value>Remover</value></data>
+  <data name="Redaction_RuleName" xml:space="preserve"><value>Nome</value></data>
+  <data name="Redaction_RulePattern" xml:space="preserve"><value>Texto ou expressão regular a ocultar</value></data>
+  <data name="Redaction_RuleHint" xml:space="preserve"><value>Numa expressão regular, um grupo chamado "value", como em id=(?&lt;value&gt;\d+), oculta apenas essa parte.</value></data>
+  <data name="Redaction_RuleRegex" xml:space="preserve"><value>Expressão regular</value></data>
+  <data name="Redaction_RuleCase" xml:space="preserve"><value>Distinguir maiúsculas</value></data>
+  <data name="Redaction_RuleEnabled" xml:space="preserve"><value>Ativa</value></data>
+  <data name="Redaction_EmptyPattern" xml:space="preserve"><value>O padrão está vazio.</value></data>
+  <data name="Redaction_Sample" xml:space="preserve"><value>Texto de exemplo</value></data>
+  <data name="Redaction_SampleResult" xml:space="preserve"><value>Resultado</value></data>
+  <data name="RedactionPreview_Title" xml:space="preserve"><value>Pré-visualização do conteúdo ocultado</value></data>
+  <data name="RedactionPreview_Hint" xml:space="preserve"><value>É isto que vai ser gravado. A deteção não é perfeita: verifique antes de partilhar o ficheiro.</value></data>
+  <data name="RedactionPreview_Save" xml:space="preserve"><value>Guardar…</value></data>
+  <data name="Redaction_Found" xml:space="preserve"><value>Ocultados: {0}</value></data>
+  <data name="Redaction_NothingFound" xml:space="preserve"><value>Não foi encontrado nada para ocultar.</value></data>
+  <data name="Redaction_Count_Secrets" xml:space="preserve"><value>{0} segredo(s)</value></data>
+  <data name="Redaction_Count_Emails" xml:space="preserve"><value>{0} e-mail(s)</value></data>
+  <data name="Redaction_Count_Ips" xml:space="preserve"><value>{0} IP</value></data>
+  <data name="Redaction_Count_Custom" xml:space="preserve"><value>{0} por regras próprias</value></data>
+  <data name="Redaction_Count_Lines" xml:space="preserve"><value>{0} linha(s) inteira(s)</value></data>
+  <data name="Vm_Redaction_Hidden" xml:space="preserve"><value>{0} valor(es) sensível(eis) ocultado(s)</value></data>
+  <data name="Vm_Redaction_Working" xml:space="preserve"><value>A ocultar dados sensíveis…</value></data>
+  <data name="Vm_Redaction_Busy" xml:space="preserve"><value>Ainda está a ser preparada uma cópia ou exportação.</value></data>
+  <data name="Vm_Redaction_Cancelled" xml:space="preserve"><value>Cancelado: nada foi gravado.</value></data>
+  <data name="Vm_Redaction_InvalidRule" xml:space="preserve"><value>A regra de dados sensíveis "{0}" é inválida: nada foi copiado nem gravado.</value></data>
+  <data name="Vm_Redaction_Failed" xml:space="preserve"><value>Não foi possível ocultar os dados sensíveis, por isso nada foi copiado nem gravado: {0}</value></data>
+  <data name="Vm_Redaction_NewRuleName" xml:space="preserve"><value>Nova regra</value></data>
+  <data name="RedactionPreview_ReportNote" xml:space="preserve"><value>O relatório é pré-visualizado em Markdown. Gravado como HTML, tem o mesmo conteúdo com outra formatação.</value></data>
 </root>

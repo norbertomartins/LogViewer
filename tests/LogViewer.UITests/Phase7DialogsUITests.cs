@@ -129,6 +129,66 @@ public sealed class Phase7DialogsUITests : IDisposable
         compare.Close();
     }
 
+    /// <summary>Turns hiding on in Tools ▸ Sensitive data…, then exports: cancelling the preview writes nothing, and saving
+    /// writes exactly the previewed lines, without the original values.</summary>
+    [Fact]
+    public void SensitiveData_IsHiddenInThePreviewAndTheExportedFile()
+    {
+        var source = Path.Combine(Path.GetTempPath(), $"logviewer-uitest-sensitive-{Guid.NewGuid():N}.log");
+        var target = Path.Combine(Path.GetTempPath(), $"logviewer-uitest-redacted-{Guid.NewGuid():N}.log");
+        _tempFiles.Add(source);
+        _tempFiles.Add(target);
+        File.WriteAllLines(source,
+        [
+            "2026-02-15 09:00:00.000 [INFO] login user=ana@example.com from 203.0.113.7",
+            "2026-02-15 09:00:01.000 [ERROR] login failed password=Fake&Secret!42 from 203.0.113.7",
+            "2026-02-15 09:00:02.000 [INFO] nothing to hide here",
+        ]);
+        var window = LaunchRestoring(source);
+
+        UiHelpers.InvokeMenuPath(window, "Tools", "Sensitive data…");
+        var editor = WaitForWindow("Sensitive data");
+        UiHelpers.WaitFor(() => editor.TryByAutomationId("RedactionEnabled"), "enable box").AsCheckBox().IsChecked = true;
+        UiHelpers.WaitFor(() => editor.TryByAutomationId("RedactionSave"), "save button").AsButton().Invoke();
+
+        var preview = OpenExportPreview(window);
+        preview.TryByAutomationId("RedactionPreviewCancel")!.AsButton().Invoke();
+        Assert.True(UiHelpers.WaitUntil(() => Texts(window).Any(t => t.Contains("nothing was saved", StringComparison.Ordinal))),
+            $"Cancelling the preview was not reported: [{string.Join(" | ", Texts(window).TakeLast(40))}]");
+        Assert.False(File.Exists(target));
+
+        preview = OpenExportPreview(window);
+        var lines = UiHelpers.WaitFor(() => preview.TryByAutomationId("RedactionPreviewLines"), "preview lines");
+        string[] shown = [];
+        Assert.True(UiHelpers.WaitUntil(() => (shown = [.. Texts(lines)]).Length == 3), $"Preview shows: [{string.Join(" | ", shown)}]");
+        preview.TryByAutomationId("RedactionPreviewSave")!.AsButton().Invoke();
+        CompleteFileDialog("Save As", target);
+
+        Assert.True(UiHelpers.WaitUntil(() => File.Exists(target) && new FileInfo(target).Length > 0), "The export file was not written.");
+        string[] expected =
+        [
+            "2026-02-15 09:00:00.000 [INFO] login user=[EMAIL-1] from [IP-1]",
+            "2026-02-15 09:00:01.000 [ERROR] login failed password=[SECRET-1] from [IP-1]",
+            "2026-02-15 09:00:02.000 [INFO] nothing to hide here",
+        ];
+        Assert.Equal(expected, shown);
+        Assert.Equal(expected, File.ReadAllLines(target));
+
+        // Regression: the hidden host's view answered too, so the whole export ran a second time.
+        Assert.True(UiHelpers.WaitUntil(() => Texts(window).Any(t => t.Contains("sensitive value(s) hidden", StringComparison.Ordinal))),
+            "The finished export was not reported.");
+    }
+
+    private Window OpenExportPreview(Window window)
+    {
+        var export = UiHelpers.WaitFor(
+            () => window.FindFirstDescendant(cf => cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Export"))),
+            "Export menu").AsMenuItem();
+        export.Expand();
+        UiHelpers.WaitFor(() => export.Items.FirstOrDefault(i => i.Name == "Export to File…"), "Export to File item").AsMenuItem().Invoke();
+        return WaitForWindow("Preview of the redacted content");
+    }
+
     [Fact]
     public void ExportToFile_WritesTheVisibleLines()
     {

@@ -1,9 +1,10 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LogViewer.App.Services;
 using LogViewer.App.Localization;
 using LogViewer.App.Models;
 using LogViewer.Core.Analysis;
@@ -18,7 +19,7 @@ namespace LogViewer.App.ViewModels;
 /// file (streamed on a background thread — the same analysis the MCP <c>logs_exception_groups</c> tool runs).
 /// Occurrences jump into the live document, or into the whole-file browser when they've left the ring buffer.
 /// </summary>
-public sealed partial class ExceptionGroupsViewModel : ObservableObject, IDisposable
+public sealed partial class ExceptionGroupsViewModel : ObservableObject, IDisposable, IRedactedCopyHost
 {
     private static readonly TimeSpan LiveRefreshInterval = TimeSpan.FromSeconds(2);
 
@@ -191,22 +192,27 @@ public sealed partial class ExceptionGroupsViewModel : ObservableObject, IDispos
         StatusMessage = Loc.Format("Vm_Exceptions_Bookmarked", SelectedGroup.LineNumbers.Count);
     }
 
+    public RedactionService Redaction => _document.Redaction;
+
+    /// <summary>The sample of a structured event lacks its properties, which may name what is secret in the message.</summary>
+    public StructuredLogEvent? CopyContext =>
+        SelectedGroup is { } group ? _document.Lines.FirstOrDefault(l => l.LineNumber == group.FirstLineNumber)?.Structured : null;
+
     [RelayCommand]
-    private void CopySample()
+    private Task CopySample()
     {
-        if (SelectedGroup is null)
+        if (SelectedGroup is not { } group)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        try
-        {
-            System.Windows.Clipboard.SetText(SelectedGroup.SampleText);
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
-        {
-            StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
+        var structured = CopyContext;
+        return Redaction.CopyAsync(
+            r => r is null ? group.SampleText : r.Redact(group.SampleText, structured is null ? null : r.SecretsOf(structured)),
+            itemCount: 1,
+            doneMessage: null,
+            status => StatusMessage = status,
+            textSize: group.SampleText.Length);
     }
 
     public void Dispose()

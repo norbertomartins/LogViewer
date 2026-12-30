@@ -759,4 +759,42 @@
   <data name="Vm_Browser_FilterEmpty" xml:space="preserve"><value>No lines pass the filter.</value></data>
   <data name="Vm_Browser_LineFiltered" xml:space="preserve"><value>Line {0} is hidden by the filter — showing line {1}.</value></data>
   <data name="Vm_Browser_FilterStillRunning" xml:space="preserve"><value>The filter is still running — the count covers only the lines filtered so far.</value></data>
+  <data name="Menu_Tools_SensitiveData" xml:space="preserve"><value>Sensitive _data…</value></data>
+  <data name="Palette_SensitiveData" xml:space="preserve"><value>Sensitive data…</value></data>
+  <data name="Redaction_Title" xml:space="preserve"><value>Sensitive data</value></data>
+  <data name="Redaction_Enabled" xml:space="preserve"><value>Hide sensitive data when copying and exporting</value></data>
+  <data name="Redaction_Hint" xml:space="preserve"><value>Applies to exports, copies and the incident report. Detection is not perfect: check the result before sharing it. External tools and the MCP server receive the original text.</value></data>
+  <data name="Redaction_Secrets" xml:space="preserve"><value>Tokens, passwords and keys</value></data>
+  <data name="Redaction_Emails" xml:space="preserve"><value>Email addresses</value></data>
+  <data name="Redaction_Ips" xml:space="preserve"><value>IP addresses</value></data>
+  <data name="Redaction_Rules" xml:space="preserve"><value>Custom rules</value></data>
+  <data name="Redaction_AddRule" xml:space="preserve"><value>Add</value></data>
+  <data name="Redaction_RemoveRule" xml:space="preserve"><value>Remove</value></data>
+  <data name="Redaction_RuleName" xml:space="preserve"><value>Name</value></data>
+  <data name="Redaction_RulePattern" xml:space="preserve"><value>Text or regular expression to hide</value></data>
+  <data name="Redaction_RuleHint" xml:space="preserve"><value>In a regular expression, a group named "value", as in id=(?&lt;value&gt;\d+), hides only that part.</value></data>
+  <data name="Redaction_RuleRegex" xml:space="preserve"><value>Regular expression</value></data>
+  <data name="Redaction_RuleCase" xml:space="preserve"><value>Case sensitive</value></data>
+  <data name="Redaction_RuleEnabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Redaction_EmptyPattern" xml:space="preserve"><value>The pattern is empty.</value></data>
+  <data name="Redaction_Sample" xml:space="preserve"><value>Sample text</value></data>
+  <data name="Redaction_SampleResult" xml:space="preserve"><value>Result</value></data>
+  <data name="RedactionPreview_Title" xml:space="preserve"><value>Preview of the redacted content</value></data>
+  <data name="RedactionPreview_Hint" xml:space="preserve"><value>This is what will be written. Detection is not perfect: check it before sharing the file.</value></data>
+  <data name="RedactionPreview_Save" xml:space="preserve"><value>Save…</value></data>
+  <data name="Redaction_Found" xml:space="preserve"><value>Hidden: {0}</value></data>
+  <data name="Redaction_NothingFound" xml:space="preserve"><value>Nothing was found to hide.</value></data>
+  <data name="Redaction_Count_Secrets" xml:space="preserve"><value>{0} secret(s)</value></data>
+  <data name="Redaction_Count_Emails" xml:space="preserve"><value>{0} email(s)</value></data>
+  <data name="Redaction_Count_Ips" xml:space="preserve"><value>{0} IP(s)</value></data>
+  <data name="Redaction_Count_Custom" xml:space="preserve"><value>{0} custom</value></data>
+  <data name="Redaction_Count_Lines" xml:space="preserve"><value>{0} whole line(s)</value></data>
+  <data name="Vm_Redaction_Hidden" xml:space="preserve"><value>{0} sensitive value(s) hidden</value></data>
+  <data name="Vm_Redaction_Working" xml:space="preserve"><value>Hiding sensitive data…</value></data>
+  <data name="Vm_Redaction_Busy" xml:space="preserve"><value>A copy or export is still being prepared.</value></data>
+  <data name="Vm_Redaction_Cancelled" xml:space="preserve"><value>Cancelled: nothing was saved.</value></data>
+  <data name="Vm_Redaction_InvalidRule" xml:space="preserve"><value>The sensitive data rule "{0}" is invalid: nothing was copied or saved.</value></data>
+  <data name="Vm_Redaction_Failed" xml:space="preserve"><value>Sensitive data could not be hidden, so nothing was copied or saved: {0}</value></data>
+  <data name="Vm_Redaction_NewRuleName" xml:space="preserve"><value>New rule</value></data>
+  <data name="RedactionPreview_ReportNote" xml:space="preserve"><value>The report is previewed as Markdown. Saved as HTML, it has the same content with different formatting.</value></data>
 </root>

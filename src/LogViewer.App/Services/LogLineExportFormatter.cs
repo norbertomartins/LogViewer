@@ -1,5 +1,7 @@
 using System.Text.Json;
 using LogViewer.App.Models;
+using LogViewer.Core.Redaction;
+using LogViewer.Core.Structured;
 
 namespace LogViewer.App.Services;
 
@@ -10,14 +12,16 @@ public static class LogLineExportFormatter
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public static string ToPlainText(IEnumerable<LogLineViewModel> lines) =>
-        string.Join(Environment.NewLine, lines.Select(l => l.Text));
+    // Every method takes the redactor to apply, or null to keep the text as it is.
+
+    public static string ToPlainText(IEnumerable<LogLineViewModel> lines, Redactor? redactor = null) =>
+        string.Join(Environment.NewLine, Collect(lines, redactor).Select(l => Raw(l, redactor)));
 
     /// <summary>Structured lines serialize their parsed fields; plain lines fall back to
     /// <c>{ lineNumber, text }</c> so no information is silently dropped.</summary>
-    public static string ToJson(IEnumerable<LogLineViewModel> lines)
+    public static string ToJson(IEnumerable<LogLineViewModel> lines, Redactor? redactor = null)
     {
-        var entries = lines.Select(line => line.Structured is { } structured
+        var entries = Collect(lines, redactor).Select(line => Redacted(line, redactor) is { } structured
             ? (object)new
             {
                 lineNumber = line.LineNumber,
@@ -30,8 +34,8 @@ public static class LogLineExportFormatter
             : new
             {
                 lineNumber = line.LineNumber,
-                text = line.Text,
-            });
+                text = Raw(line, redactor),
+            }).ToList();
 
         return JsonSerializer.Serialize(entries, JsonOptions);
     }
@@ -39,14 +43,42 @@ public static class LogLineExportFormatter
     /// <summary>Renders each line the way the structured-view columns show it — <c>timestamp [Level] message</c>
     /// (plus an exception line, when present) — instead of its raw JSON/logfmt/etc. source text. A line that
     /// never parsed as structured copies unchanged, since there's nothing to reformat.</summary>
-    public static string ToFormattedText(IEnumerable<LogLineViewModel> lines) =>
-        string.Join(Environment.NewLine, lines.Select(FormatLine));
+    public static string ToFormattedText(IEnumerable<LogLineViewModel> lines, Redactor? redactor = null) =>
+        string.Join(Environment.NewLine, Collect(lines, redactor).Select(l => FormatLine(l, redactor)));
 
-    private static string FormatLine(LogLineViewModel line)
+    /// <summary>The redactor's first pass over all the lines.</summary>
+    private static IEnumerable<LogLineViewModel> Collect(IEnumerable<LogLineViewModel> lines, Redactor? redactor)
     {
-        if (line.Structured is not { } structured)
+        if (redactor is null)
         {
-            return line.Text;
+            return lines;
+        }
+
+        var all = lines.ToList();
+        foreach (var line in all)
+        {
+            redactor.Collect(line.Text);
+            if (line.Structured is { } structured)
+            {
+                redactor.Collect(structured);
+            }
+        }
+
+        return all;
+    }
+
+    private static string Raw(LogLineViewModel line, Redactor? redactor) =>
+        redactor is null ? line.Text
+            : redactor.RedactLine(line.Text, line.Structured is { } structured ? redactor.SecretsOf(structured) : null);
+
+    private static StructuredLogEvent? Redacted(LogLineViewModel line, Redactor? redactor) =>
+        line.Structured is { } structured ? redactor?.RedactEvent(structured) ?? structured : null;
+
+    private static string FormatLine(LogLineViewModel line, Redactor? redactor)
+    {
+        if (Redacted(line, redactor) is not { } structured)
+        {
+            return Raw(line, redactor);
         }
 
         var timestamp = structured.Timestamp?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "";

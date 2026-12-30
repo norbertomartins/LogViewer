@@ -1,0 +1,96 @@
+<Window x:Class="LogViewer.App.Views.Dialogs.RedactionEditorView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:LogViewer.App.Services"
+        xmlns:loc="clr-namespace:LogViewer.App.Localization"
+        Title="{loc:Loc Redaction_Title}"
+        Width="980" Height="720"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="200" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+            <CheckBox Content="{loc:Loc Redaction_Enabled}" IsChecked="{Binding Enabled}" FontWeight="Bold"
+                      AutomationProperties.AutomationId="RedactionEnabled" />
+            <TextBlock Text="{loc:Loc Redaction_Hint}" TextWrapping="Wrap" Opacity="0.7" FontSize="11" Margin="0,0,0,6" />
+            <WrapPanel>
+                <CheckBox Content="{loc:Loc Redaction_Secrets}" IsChecked="{Binding HideSecrets}" Margin="0,0,16,0"
+                          AutomationProperties.AutomationId="RedactionSecrets" />
+                <CheckBox Content="{loc:Loc Redaction_Emails}" IsChecked="{Binding HideEmails}" Margin="0,0,16,0"
+                          AutomationProperties.AutomationId="RedactionEmails" />
+                <CheckBox Content="{loc:Loc Redaction_Ips}" IsChecked="{Binding HideIpAddresses}"
+                          AutomationProperties.AutomationId="RedactionIps" />
+            </WrapPanel>
+        </StackPanel>
+
+        <!-- Custom rules: the list and the editor of the selected one. -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <DockPanel Margin="0,0,10,0">
+                <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Redaction_Rules}" FontWeight="Bold" Margin="0,0,0,4" />
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button Content="{loc:Loc Redaction_AddRule}" Command="{Binding AddRuleCommand}" Padding="8,2" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="RedactionAddRule" />
+                    <Button Content="{loc:Loc Redaction_RemoveRule}" Command="{Binding RemoveRuleCommand}" Padding="8,2"
+                            AutomationProperties.AutomationId="RedactionRemoveRule" />
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}" DisplayMemberPath="Name"
+                         AutomationProperties.AutomationId="RedactionRulesList" />
+            </DockPanel>
+            <StackPanel Grid.Column="1">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedRule}" Value="{x:Null}">
+                                <Setter Property="IsEnabled" Value="False" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{loc:Loc Redaction_RuleName}" Margin="0,0,0,2" />
+                <TextBox Text="{Binding SelectedRule.Name, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.AutomationId="RedactionRuleName" AutomationProperties.Name="{loc:Loc Redaction_RuleName}" />
+                <TextBlock Text="{loc:Loc Redaction_RulePattern}" Margin="0,6,0,2" />
+                <TextBox Text="{Binding SelectedRule.Pattern, UpdateSourceTrigger=PropertyChanged, Delay=250}" FontFamily="Consolas"
+                         AutomationProperties.AutomationId="RedactionRulePattern" AutomationProperties.Name="{loc:Loc Redaction_RulePattern}" />
+                <TextBlock Text="{Binding SelectedRule.Error}" Foreground="#C0392B" TextWrapping="Wrap"
+                           Visibility="{Binding SelectedRule.Error, Converter={StaticResource NullOrEmptyToVisibilityConverter}}" />
+                <TextBlock Text="{loc:Loc Redaction_RuleHint}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,6" />
+                <WrapPanel>
+                    <CheckBox Content="{loc:Loc Redaction_RuleRegex}" IsChecked="{Binding SelectedRule.IsRegex}" Margin="0,0,16,0" />
+                    <CheckBox Content="{loc:Loc Redaction_RuleCase}" IsChecked="{Binding SelectedRule.IsCaseSensitive}" Margin="0,0,16,0" />
+                    <CheckBox Content="{loc:Loc Redaction_RuleEnabled}" IsChecked="{Binding SelectedRule.IsEnabled}" />
+                </WrapPanel>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="2" Text="{loc:Loc Redaction_Sample}" FontWeight="Bold" Margin="0,10,0,2" />
+        <TextBox Grid.Row="3" FontFamily="Consolas" AcceptsReturn="True" TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 Text="{Binding SampleText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                     services:RedactedCopy.IsEnabled="True" services:RedactedCopy.Host="{Binding}"
+                 AutomationProperties.AutomationId="RedactionSample" AutomationProperties.Name="{loc:Loc Redaction_Sample}" />
+        <TextBlock Grid.Row="4" Text="{Binding SampleSummary}" Margin="0,6,0,2" TextWrapping="Wrap" />
+        <TextBox Grid.Row="5" FontFamily="Consolas" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 Text="{Binding SampleResult, Mode=OneWay}"
+                 AutomationProperties.AutomationId="RedactionSampleResult" AutomationProperties.Name="{loc:Loc Redaction_SampleResult}" />
+
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="{loc:Loc Common_OK}" MinWidth="90" Margin="0,0,6,0" IsDefault="True" Click="OnSaveClick"
+                    IsEnabled="{Binding CanSave}" AutomationProperties.AutomationId="RedactionSave" />
+            <Button Content="{loc:Loc Common_Cancel}" MinWidth="90" IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</Window>

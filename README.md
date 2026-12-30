@@ -99,6 +99,9 @@ More in the [feature tour](docs/index.md).
   default, applied live over the tail in both plain and structured view and combinable with the
   trace/span/level filters.
 - Export the currently visible (filtered) lines to a file.
+- Hide sensitive data (Tools ▸ Sensitive data…, off by default): secrets, emails, IP addresses and your own rules are
+  replaced with numbered placeholders (`[IP-1]`) in exports, copies and incident reports, with a preview before saving a
+  file. Detection is best effort, so check the preview. External tools and the MCP server still receive the original text.
 - Incident report (Export ▸ Incident Report…): the bookmarked, annotated and selected lines with context plus the
   file's most frequent exceptions, as Markdown or a self-contained HTML page.
 - Volume timeline: a collapsible histogram of line volume over time (error/warning/info stacked per time

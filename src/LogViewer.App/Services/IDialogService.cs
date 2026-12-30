@@ -1,3 +1,4 @@
+using LogViewer.Core.Redaction;
 using LogViewer.App.Models;
 using LogViewer.App.ViewModels;
 using LogViewer.Core.Analysis;
@@ -121,5 +122,15 @@ public interface IDialogService
 
     /// <summary>Opens the modal custom-log-format editor over <paramref name="formats"/>, with the preview prefilled
     /// from <paramref name="sampleLines"/>. Returns the edited list, or null if cancelled.</summary>
-    IReadOnlyList<CustomLogFormat>? ShowCustomFormatsEditor(IReadOnlyList<CustomLogFormat> formats, IReadOnlyList<string> sampleLines);
+    IReadOnlyList<CustomLogFormat>? ShowCustomFormatsEditor(
+        IReadOnlyList<CustomLogFormat> formats, IReadOnlyList<string> sampleLines, RedactionService redaction);
+
+    /// <summary>Where to save exported lines, or null when cancelled.</summary>
+    string? ShowSaveLogDialog(string suggestedFileName);
+
+    /// <summary>Shows exactly what a redacted export will write; true to go on and save it.</summary>
+    bool ShowRedactionPreview(RedactionPreviewViewModel preview);
+
+    /// <summary>Edits the "Sensitive data" settings; null when cancelled.</summary>
+    RedactionSettings? ShowRedactionEditor(RedactionSettings settings, IReadOnlyList<string> sampleLines);
 }

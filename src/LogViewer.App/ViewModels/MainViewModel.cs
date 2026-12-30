@@ -13,6 +13,8 @@ using LogViewer.Core.Configuration;
 using LogViewer.Core.EventLogging;
 using LogViewer.Core.ExternalTools;
 using LogViewer.Core.Highlighting;
+using LogViewer.Core.Indexing;
+using LogViewer.Core.Redaction;
 using LogViewer.Core.Reporting;
 using LogViewer.Core.Search;
 using LogViewer.Core.Services.Diagnostics;
@@ -26,6 +28,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly ISettingsStore _settingsStore;
     private readonly IDialogService _dialogService;
+    private readonly RedactionService _redaction;
     private readonly ILineAnnotationStore _annotationStore;
     private readonly IFullTextSearchService _fileSearchService;
     private readonly IEventLogSearchService _eventLogSearchService;
@@ -77,6 +80,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _annotationStore = annotationStore;
         _settingsStore = settingsStore;
         _dialogService = dialogService;
+        _redaction = new RedactionService(() => settings.Redaction, dialogService);
         _fileSearchService = fileSearchService;
         _eventLogSearchService = eventLogSearchService;
         _blockFinder = blockFinder;
@@ -714,6 +718,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         document.EditNoteRequested += line => EditNote(document, line);
         document.IncidentReportRequested += () => _ = ExportIncidentReportAsync(document);
         document.AttachAnnotationStore(_annotationStore);
+        document.AttachRedaction(_redaction);
 
         Documents.Add(document);
         ActiveDocument = document;
@@ -739,29 +744,63 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var suggested = $"{document.DisplayTitle}-incident-{DateTime.Now:yyyyMMdd-HHmm}.md";
-        var target = _dialogService.ShowSaveIncidentReportDialog(string.Concat(suggested.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)));
-        if (target is null)
+        // With redaction on the report is built and previewed first, and only then does the user pick the file.
+        await _redaction.RunAsync(status => StatusMessage = status, async () =>
         {
-            return;
-        }
+            var redactor = _redaction.CreateRedactor();
 
+            // Read once: it can change while the report is being built (a directory watch moving to a new file).
+            var title = document.DisplayTitle;
+            var suggested = $"{title}-incident-{DateTime.Now:yyyyMMdd-HHmm}.md";
+            if (redactor is null)
+            {
+                var chosen = _dialogService.ShowSaveIncidentReportDialog(RedactionService.ToFileName(suggested));
+                if (chosen is not null)
+                {
+                    await WriteReportAsync(chosen, await BuildReportAsync(document, path), hidden: null);
+                }
+
+                return;
+            }
+
+            var original = await BuildReportAsync(document, path);
+            var index = await FileLineIndexCache.GetAsync(path, CancellationToken.None);
+            var report = await Task.Run(() => redactor.RedactReport(
+                original, n => index.ReadLines(n, 1) is [var raw] ? raw.Text : null));
+            var hidden = RedactionService.WithHiddenCount(null, redactor);
+            var preview = new RedactionPreviewViewModel(
+                IncidentReportFormatter.ToMarkdown(report, ReportLabels()), redactor.Summary, Loc.Get("RedactionPreview_ReportNote"));
+            suggested = redactor.Redact(title) + suggested[title.Length..];
+            if (!_dialogService.ShowRedactionPreview(preview))
+            {
+                StatusMessage = Loc.Get("Vm_Redaction_Cancelled");
+                return;
+            }
+
+            var target = _dialogService.ShowSaveIncidentReportDialog(RedactionService.ToFileName(suggested));
+            if (target is not null)
+            {
+                await WriteReportAsync(target, report, hidden);
+            }
+        });
+    }
+
+    private async Task<IncidentReport> BuildReportAsync(TailDocumentViewModel document, string path)
+    {
         StatusMessage = Loc.Get("Vm_Report_Building");
-        try
-        {
-            long[] selected = document.SelectedLine is { LineNumber: > 0 } line ? [line.LineNumber] : [];
-            var report = await IncidentReportBuilder.BuildAsync(path, document.DisplayTitle, document.BookmarkedLineNumbers, document.Notes, selected);
-            var isHtml = Path.GetExtension(target) is var ext
-                && (ext.Equals(".html", StringComparison.OrdinalIgnoreCase) || ext.Equals(".htm", StringComparison.OrdinalIgnoreCase));
-            var labels = ReportLabels();
-            var content = isHtml ? IncidentReportFormatter.ToHtml(report, labels) : IncidentReportFormatter.ToMarkdown(report, labels);
-            await File.WriteAllTextAsync(target, content);
-            StatusMessage = Loc.Format("Vm_Report_Done", report.Excerpts.Sum(e => e.Lines.Count(l => l.IsMarked)), report.ExceptionGroups.Count, Path.GetFileName(target));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
+        long[] selected = document.SelectedLine is { LineNumber: > 0 } line ? [line.LineNumber] : [];
+        return await IncidentReportBuilder.BuildAsync(path, document.DisplayTitle, document.BookmarkedLineNumbers, document.Notes, selected);
+    }
+
+    private async Task WriteReportAsync(string target, IncidentReport report, string? hidden)
+    {
+        var isHtml = Path.GetExtension(target) is var ext
+            && (ext.Equals(".html", StringComparison.OrdinalIgnoreCase) || ext.Equals(".htm", StringComparison.OrdinalIgnoreCase));
+        var labels = ReportLabels();
+        var content = isHtml ? IncidentReportFormatter.ToHtml(report, labels) : IncidentReportFormatter.ToMarkdown(report, labels);
+        await File.WriteAllTextAsync(target, content);
+        var done = Loc.Format("Vm_Report_Done", report.Excerpts.Sum(e => e.Lines.Count(l => l.IsMarked)), report.ExceptionGroups.Count, Path.GetFileName(target));
+        StatusMessage = hidden is null ? done : $"{done} — {hidden}";
     }
 
     private static IncidentReportLabels ReportLabels() => new()
@@ -895,6 +934,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             },
             document.StructuredFormatId,
             document.IsStructuredView);
+        viewModel.Redaction = _redaction;
         _dialogService.ShowFileBrowserDialog(viewModel);
     }
 
@@ -968,7 +1008,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? active.Lines.Where(l => l.LineNumber > 0).TakeLast(30).Select(l => MergedTailSource.StripLabel(l.Text)).ToList()
             : [];
 
-        var edited = _dialogService.ShowCustomFormatsEditor(_settings.CustomLogFormats, sample);
+        var edited = _dialogService.ShowCustomFormatsEditor(_settings.CustomLogFormats, sample, _redaction);
         if (edited is null)
         {
             return;
@@ -976,6 +1016,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _settings.CustomLogFormats = [.. edited];
         LogLineParsers.SetCustomFormats(_settings.CustomLogFormats);
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>Opens the "Sensitive data" editor, its sample prefilled with the active document's newest lines. The
+    /// result applies to the next copy or export.</summary>
+    [RelayCommand]
+    private void EditRedaction()
+    {
+        var sample = ActiveDocument is { } active
+            ? active.Lines.Where(l => l.LineNumber > 0).TakeLast(30).Select(l => l.Text).ToList()
+            : [];
+
+        var edited = _dialogService.ShowRedactionEditor(_settings.Redaction, sample);
+        if (edited is null)
+        {
+            return;
+        }
+
+        _settings.Redaction = edited;
         _settingsStore.Save(_settings);
     }
 
@@ -1144,6 +1203,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new(Loc.Get("Palette_HighlightPresets"), tools, () => EditHighlightPresetsCommand.Execute(null)),
             new(Loc.Get("Palette_ExternalTools"), tools, () => EditExternalToolsCommand.Execute(null)),
             new(Loc.Get("Palette_CustomFormats"), tools, () => EditCustomFormatsCommand.Execute(null)),
+            new(Loc.Get("Palette_SensitiveData"), tools, () => EditRedactionCommand.Execute(null)),
             new(Loc.Get("Palette_Services"), tools, () => OpenServicesCommand.Execute(null)),
             new(Loc.Get("Palette_Settings"), tools, () => OpenSettingsCommand.Execute(null)),
             new(Loc.Get("Palette_SaveProfile"), session, () => SaveSessionProfileAsCommand.Execute(null)),

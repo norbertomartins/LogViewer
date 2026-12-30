@@ -298,7 +298,9 @@ public partial class TailDocumentView : UserControl
     /// something the view-model can resolve itself.</summary>
     private void OnExportRequested(ExportTarget target)
     {
-        if (_viewModel is null)
+        // The tabbed and MDI hosts each keep a view of the document. Only the visible one may answer, or everything
+        // is exported twice, once by a view that does not know the selection.
+        if (_viewModel is null || !IsVisible)
         {
             return;
         }
@@ -306,86 +308,21 @@ public partial class TailDocumentView : UserControl
         var lines = _viewModel.WithCollapsedContinuations(
             (LineListView.SelectedItems.Count > 0 ? LineListView.SelectedItems : LineListView.Items).OfType<LogLineViewModel>().ToList());
 
-        switch (target)
+        // The lines are a snapshot, so the service may format them off the UI thread.
+        var viewModel = _viewModel;
+        Action<string?> status = message => viewModel.StatusMessage = message;
+        var size = RedactionService.TextSize(lines);
+        _ = target switch
         {
-            case ExportTarget.File:
-                ExportToFile(lines);
-                break;
-            case ExportTarget.Clipboard:
-                CopyToClipboard(lines);
-                break;
-            case ExportTarget.ClipboardJson:
-                CopyToClipboardAsJson(lines);
-                break;
-            case ExportTarget.ClipboardFormatted:
-                CopyToClipboardFormatted(lines);
-                break;
-        }
-    }
-
-    private void ExportToFile(IReadOnlyList<LogLineViewModel> lines)
-    {
-        var suggested = $"{_viewModel!.Title}-{DateTime.Now:yyyyMMdd-HHmmss}.log";
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            FileName = System.Text.RegularExpressions.Regex.Replace(suggested, "[\\\\/:*?\"<>|]", "_"),
-            Filter = "Log files (*.log)|*.log|Text files (*.txt)|*.txt|All files (*.*)|*.*",
-            DefaultExt = ".log",
+            ExportTarget.File => viewModel.Redaction.ExportLinesAsync(viewModel.Title, lines, status),
+            ExportTarget.Clipboard => viewModel.Redaction.CopyAsync(
+                r => LogLineExportFormatter.ToPlainText(lines, r), lines.Count, Loc.Format("Vm_Export_CopiedDone", lines.Count), status, size),
+            ExportTarget.ClipboardJson => viewModel.Redaction.CopyAsync(
+                r => LogLineExportFormatter.ToJson(lines, r), lines.Count, Loc.Format("Vm_Export_CopiedJsonDone", lines.Count), status, size),
+            ExportTarget.ClipboardFormatted => viewModel.Redaction.CopyAsync(
+                r => LogLineExportFormatter.ToFormattedText(lines, r), lines.Count, Loc.Format("Vm_Export_CopiedFormattedDone", lines.Count), status, size),
+            _ => Task.CompletedTask,
         };
-
-        if (dialog.ShowDialog() != true)
-        {
-            return;
-        }
-
-        try
-        {
-            System.IO.File.WriteAllText(dialog.FileName, LogLineExportFormatter.ToPlainText(lines));
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_Done", lines.Count, System.IO.Path.GetFileName(dialog.FileName));
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-        {
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
-    }
-
-    private void CopyToClipboard(IReadOnlyList<LogLineViewModel> lines)
-    {
-        try
-        {
-            Clipboard.SetText(LogLineExportFormatter.ToPlainText(lines));
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_CopiedDone", lines.Count);
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
-        {
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
-    }
-
-    private void CopyToClipboardAsJson(IReadOnlyList<LogLineViewModel> lines)
-    {
-        try
-        {
-            Clipboard.SetText(LogLineExportFormatter.ToJson(lines));
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_CopiedJsonDone", lines.Count);
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
-        {
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
-    }
-
-    private void CopyToClipboardFormatted(IReadOnlyList<LogLineViewModel> lines)
-    {
-        try
-        {
-            Clipboard.SetText(LogLineExportFormatter.ToFormattedText(lines));
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_CopiedFormattedDone", lines.Count);
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
-        {
-            _viewModel!.StatusMessage = Loc.Format("Vm_Export_Failed", ex.Message);
-        }
     }
 
     /// <summary>Selects the right-clicked row before its context menu opens, unless it's already part of

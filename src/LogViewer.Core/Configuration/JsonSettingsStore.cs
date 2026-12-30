@@ -153,7 +153,9 @@ public sealed class JsonSettingsStore(string filePath, ErrorLog? errorLog = null
         // so no field-level migration is needed.
         // v18 -> v19: TailSourceKind.EventLogFile is new (an exported .evtx file, in TailSourceSettings.Path); it is
         // appended to the enum, so existing entries keep their meaning and no field-level migration is needed.
-        settings.SchemaVersion = 19;
+        // v19 -> v20: Redaction is new; its initializer (disabled) keeps pre-v20 behavior (exports and copies as they are),
+        // so no field-level migration is needed.
+        settings.SchemaVersion = 20;
         return settings;
     }
 

@@ -7,7 +7,7 @@ correlação + agrupamento de exceções.
 
 Prioridade: **P1** = maior impacto / custo moderado, **P2** = útil, **P3** = oportunista.
 Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = feito (Fases 10–16 e
-entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5, 7.3 e 7.4 vêm da revisão de dezembro de 2026.
+entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5 e 7.3–7.5 vêm da revisão de dezembro de 2026.
 
 ---
 
@@ -83,21 +83,22 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 |---|------|------|---------|-------|
 | 7.1 | ✅ Anotações/notas em linhas | P2 | M | Persistidas por ficheiro (caminho + nº de linha + hash do texto para detetar mudanças). |
 | 7.2 | ✅ Relatório de incidente | P3 | M | Exportar excerto (linhas selecionadas/bookmarks + anotações + grupos de exceções) para HTML ou Markdown. |
-| 7.3 | Ocultar dados sensíveis ao exportar | P2 | M | Tokens, emails, IPs e regras próprias, aplicados às exportações, à cópia e ao relatório de incidente. Mostrar o resultado antes de gravar. Avaliar aplicar também às respostas do MCP. |
-| 7.4 | Alertas por webhook (Teams, Slack) | P3 | M | Complementa as notificações e o som. Envia linhas de log para fora da máquina: desligado por omissão, com limite de frequência, e a pensar em conjunto com o 7.3. |
+| 7.3 | ✅ Ocultar dados sensíveis ao exportar | P2 | M | Tokens, emails, IPs e regras próprias, aplicados às exportações, à cópia e ao relatório de incidente, com pré-visualização antes de gravar. Desligado por omissão. O MCP foi avaliado e ficou no 7.5. |
+| 7.4 | Alertas por webhook (Teams, Slack) | P3 | M | Complementa as notificações e o som. Envia linhas de log para fora da máquina: desligado por omissão, com limite de frequência, e a passar pelo `Redactor` do 7.3. |
+| 7.5 | Ocultar dados sensíveis nas respostas do MCP | P2 | M | Reutiliza o `Redactor` do 7.3. Precisa de um ponto comum a todas as respostas (vários campos não passam por `ResponseLimits.Truncate`), de ocultar antes de truncar, de numeração estável entre chamadas e de um alias para `SourcePath`, que as ferramentas recebem de volta. A pesquisa continua a permitir confirmar um valor adivinhado. |
 
 ---
 
 ## Ordem sugerida
 
 Feitos: todos os P1 (Fase 10); 2.1, 3.2, 3.3, 3.6, 3.7, 4.2, 6.2 (Fase 11); 3.5, 3.8, 4.3, 5.1, 5.2 (Fase 12);
-1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 2.3, 3.9 e 5.4 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
+1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 2.3, 3.9, 5.4 e 7.3 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
 hosts reais e o diálogo de contentores contra um Docker/Kubernetes real (nenhum dos dois está instalado na máquina de
 desenvolvimento). Restam:
 
 1. **1.5** — verificação manual da instância única (minutos).
-2. **7.3** — ocultar dados sensíveis ao exportar.
-3. **4.5** — pesquisar em todos os documentos ou numa pasta.
+2. **4.5** — pesquisar em todos os documentos ou numa pasta.
+3. **7.5** — ocultar dados sensíveis nas respostas do MCP.
 4. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
 5. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
 

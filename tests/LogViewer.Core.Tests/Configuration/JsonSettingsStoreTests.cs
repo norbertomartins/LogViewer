@@ -106,7 +106,7 @@ public sealed class JsonSettingsStoreTests
         store.Save(original);
         var loaded = store.Load();
 
-        Assert.Equal(19, loaded.SchemaVersion);
+        Assert.Equal(20, loaded.SchemaVersion);
         Assert.False(loaded.AutoTuneForRemoteDesktop);
         Assert.Equal("eventlog:Application", loaded.Layout.ActiveSourceDedupKey);
 
@@ -134,7 +134,7 @@ public sealed class JsonSettingsStoreTests
         var store = new JsonSettingsStore(path);
 
         var settings = store.Load();
-        Assert.Equal(19, settings.SchemaVersion);
+        Assert.Equal(20, settings.SchemaVersion);
         Assert.Equal(TailSourceKind.EventLog, Assert.Single(settings.RecentSources).Kind);
 
         settings.RecentSources.Add(new TailSourceSettings { Kind = TailSourceKind.EventLogFile, Path = @"C:\logs\a.evtx" });
@@ -143,6 +143,33 @@ public sealed class JsonSettingsStoreTests
 
         Assert.Equal(TailSourceKind.EventLogFile, entry.Kind);
         Assert.Equal(@"C:\logs\a.evtx", entry.Path);
+
+        Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+    }
+
+    [Fact]
+    public void Load_SchemaV19_MigratesWithRedactionDisabled_AndRoundTripsItsRules()
+    {
+        var path = TempSettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{ "SchemaVersion": 19 }""");
+        var store = new JsonSettingsStore(path);
+
+        var settings = store.Load();
+        Assert.Equal(20, settings.SchemaVersion);
+        Assert.False(settings.Redaction.Enabled);
+        Assert.True(settings.Redaction.HideSecrets);
+        Assert.True(settings.Redaction.HideEmails);
+        Assert.True(settings.Redaction.HideIpAddresses);
+        Assert.Empty(settings.Redaction.CustomRules);
+
+        settings.Redaction.Enabled = true;
+        settings.Redaction.CustomRules.Add(new() { Name = "Customer", Pattern = @"C-(?<value>\d+)", IsRegex = true });
+        store.Save(settings);
+        var loaded = store.Load().Redaction;
+
+        Assert.True(loaded.Enabled);
+        Assert.Equal(@"C-(?<value>\d+)", Assert.Single(loaded.CustomRules).Pattern);
 
         Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
     }
@@ -170,7 +197,7 @@ public sealed class JsonSettingsStoreTests
         Assert.Equal("My Highlights", preset.Name);
         Assert.True(preset.IsEnabled);
         Assert.Equal(["High", "Low"], preset.Rules.Select(r => r.Name));
-        Assert.Equal(19, settings.SchemaVersion);
+        Assert.Equal(20, settings.SchemaVersion);
 
         Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
     }
@@ -186,7 +213,7 @@ public sealed class JsonSettingsStoreTests
         var settings = store.Load();
 
         Assert.Empty(settings.HighlightPresets);
-        Assert.Equal(19, settings.SchemaVersion);
+        Assert.Equal(20, settings.SchemaVersion);
 
         Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
     }
@@ -201,7 +228,7 @@ public sealed class JsonSettingsStoreTests
 
         var settings = store.Load();
 
-        Assert.Equal(19, settings.SchemaVersion);
+        Assert.Equal(20, settings.SchemaVersion);
         Assert.Equal(300, settings.Layout.DetailPanelHeight);
         Assert.False(settings.Layout.IsDetailPanelCollapsed);
         Assert.False(settings.Layout.DetailPanelHoverOpen);

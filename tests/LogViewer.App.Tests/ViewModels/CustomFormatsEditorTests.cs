@@ -35,7 +35,7 @@ public sealed class CustomFormatsEditorTests
     {
         var dialogs = Substitute.For<IDialogService>();
         var edited = new CustomLogFormat { Name = "Edited", Pattern = @"^@@APPTEST@@ (?<message>.*)$" };
-        dialogs.ShowCustomFormatsEditor(Arg.Any<IReadOnlyList<CustomLogFormat>>(), Arg.Any<IReadOnlyList<string>>())
+        dialogs.ShowCustomFormatsEditor(Arg.Any<IReadOnlyList<CustomLogFormat>>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<LogViewer.App.Services.RedactionService>())
             .Returns([edited]);
         var (main, settings) = MainViewModelFactory.Create(dialogService: dialogs);
         try

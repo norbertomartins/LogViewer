@@ -22,6 +22,13 @@ public partial class StructuredGridView : Window
     public StructuredGridView()
     {
         InitializeComponent();
+        CommandManager.AddPreviewExecutedHandler(EventGrid, (_, e) =>
+        {
+            if (e.Command == ApplicationCommands.Copy)
+            {
+                _viewModel?.BeginRowCopy(EventGrid.SelectedItems.OfType<StructuredGridRow>());
+            }
+        });
         DataContextChanged += OnDataContextChanged;
         Closed += (_, _) => _viewModel?.Dispose();
     }
@@ -165,15 +172,11 @@ public partial class StructuredGridView : Window
             return;
         }
 
-        try
-        {
-            Clipboard.SetText(value);
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            // Clipboard busy (another app holds it); the user can retry.
-        }
+        _viewModel?.CopyValue(_menuRow, _menuColumn, value);
     }
+
+    /// <summary>The grid's own copy (Ctrl+C) of the selected row goes through redaction too.</summary>
+    private void OnCopyingRow(object sender, DataGridRowClipboardEventArgs e) => _viewModel?.RedactRowCopy(e);
 
     private static T? FindAncestor<T>(DependencyObject? element)
         where T : DependencyObject

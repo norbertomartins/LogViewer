@@ -8,6 +8,7 @@ using LogViewer.Core.Configuration;
 using LogViewer.Core.EventLogging;
 using LogViewer.Core.ExternalTools;
 using LogViewer.Core.Highlighting;
+using LogViewer.Core.Redaction;
 using LogViewer.Core.Search;
 using LogViewer.Core.Structured;
 using LogViewer.Core.Tailing;
@@ -48,6 +49,41 @@ public sealed class DialogService(ThemeService themeService, IContainerCli conta
         };
 
         return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ShowSaveLogDialog(string suggestedFileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            FileName = suggestedFileName,
+            Filter = "Log files (*.log)|*.log|Text files (*.txt)|*.txt|All files (*.*)|*.*",
+            DefaultExt = ".log",
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public bool ShowRedactionPreview(RedactionPreviewViewModel preview)
+    {
+        var window = new RedactionPreviewView
+        {
+            DataContext = preview,
+            Owner = Application.Current?.MainWindow,
+        };
+
+        return window.ShowDialog() == true;
+    }
+
+    public RedactionSettings? ShowRedactionEditor(RedactionSettings settings, IReadOnlyList<string> sampleLines)
+    {
+        var viewModel = new RedactionEditorViewModel(settings, sampleLines);
+        var window = new RedactionEditorView
+        {
+            DataContext = viewModel,
+            Owner = Application.Current?.MainWindow,
+        };
+
+        return window.ShowDialog() == true ? viewModel.ToSettings() : null;
     }
 
     public IReadOnlyList<string>? ShowOpenMergedSourcesDialog()
@@ -354,9 +390,10 @@ public sealed class DialogService(ThemeService themeService, IContainerCli conta
         window.Show();
     }
 
-    public IReadOnlyList<CustomLogFormat>? ShowCustomFormatsEditor(IReadOnlyList<CustomLogFormat> formats, IReadOnlyList<string> sampleLines)
+    public IReadOnlyList<CustomLogFormat>? ShowCustomFormatsEditor(
+        IReadOnlyList<CustomLogFormat> formats, IReadOnlyList<string> sampleLines, RedactionService redaction)
     {
-        var viewModel = new CustomFormatsEditorViewModel(formats, sampleLines);
+        var viewModel = new CustomFormatsEditorViewModel(formats, sampleLines, redaction);
         var window = new CustomFormatsEditorView
         {
             DataContext = viewModel,
