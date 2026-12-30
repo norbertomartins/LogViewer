@@ -254,6 +254,20 @@ C:\Dev\LogViewer\
 `Microsoft.Diagnostics.Tracing.TraceEvent` (ETW tailing), `xunit`, `FlaUI` (UI tests),
 `BenchmarkDotNet` (benchmarks).
 
+## Opening files from the command line or Explorer
+
+```
+LogViewer.App.exe [--new-instance] [--] [path...]
+```
+
+Each file path is opened; a folder prompts for a directory watch. Only one LogViewer window listens per user: if it
+is already running, the paths are sent to it, it comes to the front and the new process exits (with no paths it just
+comes to the front). `--new-instance` opens an independent window instead, and `--` ends the options. An instance run
+as administrator (needed for ETW) is separate from a normal one.
+
+To open logs from Explorer, right-click a file, choose **Open with → Choose another app**, and pick
+`LogViewer.App.exe`. LogViewer itself does not register any file association.
+
 ## Running
 
 ```bash

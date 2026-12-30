@@ -455,6 +455,13 @@
   the index's incremental update already covers them.
   Tests: 353 Core / 38 Mcp / 235 App / 44 FlaUI, all green.
 
+- **Open from the command line / Explorer, single instance — done.** `LogViewer.App.exe <path>...` (what Explorer's
+  "Open with" runs) opens the paths through the same logic as drag-drop, after the saved dock layout is applied.
+  `SingleInstanceService` hands later launches to the running window: a named mutex used only via `createdNew` plus a
+  current-user pipe, named per user, session and elevation, with an ack so a launch that hits a starting or exiting
+  instance retries (about 5 s, then opens an independent window). It negotiates before settings are loaded and holds
+  the mutex until they are saved. `--new-instance` skips all of it. No registry file association.
+
 ### Phase 5 verification caveat
 Every tool class is unit tested directly (bypassing the HTTP transport) against real fixture files, and
 the whole solution builds. Beyond that, a real end-to-end pass was run non-interactively: the app was

@@ -1,7 +1,9 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -11,6 +13,7 @@ using AvalonDock;
 using AvalonDock.Controls;
 using AvalonDock.Layout;
 using AvalonDock.Layout.Serialization;
+using LogViewer.App.Localization;
 using LogViewer.App.Services;
 using LogViewer.App.ViewModels;
 using LogViewer.Core.Configuration;
@@ -251,13 +254,32 @@ public partial class MainWindow : Window
         TrayIcon.Visibility = Visibility.Visible;
     }
 
-    private void OnTrayShowClick(object sender, RoutedEventArgs e)
+    private void OnTrayShowClick(object sender, RoutedEventArgs e) => BringToFront();
+
+    /// <summary>Shows and activates the window whether it is minimized or hidden in the tray, keeping it maximized
+    /// if it was.</summary>
+    public void BringToFront()
     {
-        Show();
-        WindowState = WindowState.Normal;
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            // SW_RESTORE returns to whichever state preceded minimizing, which WindowState.Normal would not.
+            ShowWindow(new WindowInteropHelper(this).Handle, SwRestore);
+        }
+
         Activate();
         TrayIcon.Visibility = Visibility.Collapsed;
     }
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr window, int command);
 
     private static void OnDocumentClosed(object? sender, DocumentClosedEventArgs e)
     {
@@ -275,7 +297,7 @@ public partial class MainWindow : Window
 
     private void OnDrop(object sender, DragEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel || !e.Data.GetDataPresent(DataFormats.FileDrop))
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             return;
         }
@@ -287,14 +309,30 @@ public partial class MainWindow : Window
 
         foreach (var path in paths)
         {
-            if (File.Exists(path))
-            {
-                viewModel.OpenPathInteractive(path);
-            }
-            else if (Directory.Exists(path))
-            {
-                viewModel.PromptOpenDirectoryWatch(path);
-            }
+            OpenExternalPath(path);
+        }
+    }
+
+    /// <summary>Opens a path given from outside the app (drag-drop, command line, a second launch): a file is opened,
+    /// a directory prompts for a watch, anything else is reported in the status bar.</summary>
+    public void OpenExternalPath(string path)
+    {
+        if (DataContext is not MainViewModel viewModel)
+        {
+            return;
+        }
+
+        if (File.Exists(path))
+        {
+            viewModel.OpenPathInteractive(path);
+        }
+        else if (Directory.Exists(path))
+        {
+            viewModel.PromptOpenDirectoryWatch(path);
+        }
+        else
+        {
+            viewModel.StatusMessage = Loc.Format("Vm_Open_PathNotFound", path);
         }
     }
 }

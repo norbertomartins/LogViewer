@@ -453,6 +453,7 @@
   <data name="Vm_Export_CopiedDone" xml:space="preserve"><value>Copied {0} line(s) to clipboard</value></data>
   <data name="Vm_Export_CopiedJsonDone" xml:space="preserve"><value>Copied {0} line(s) to clipboard as JSON</value></data>
   <data name="Vm_Export_CopiedFormattedDone" xml:space="preserve"><value>Copied {0} formatted line(s) to clipboard</value></data>
+  <data name="Vm_Open_PathNotFound" xml:space="preserve"><value>Path not found: {0}</value></data>
   <data name="Vm_Export_Failed" xml:space="preserve"><value>Export failed: {0}</value></data>
   <data name="Vm_Profile_Saved" xml:space="preserve"><value>Saved session profile "{0}".</value></data>
   <data name="Vm_Profile_Loaded" xml:space="preserve"><value>Loaded session profile "{0}" ({1} source(s)).</value></data>

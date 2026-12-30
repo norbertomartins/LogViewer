@@ -453,6 +453,7 @@
   <data name="Vm_Export_CopiedDone" xml:space="preserve"><value>Copiadas {0} linha(s) para a área de transferência</value></data>
   <data name="Vm_Export_CopiedJsonDone" xml:space="preserve"><value>Copiadas {0} linha(s) para a área de transferência como JSON</value></data>
   <data name="Vm_Export_CopiedFormattedDone" xml:space="preserve"><value>Copiadas {0} linha(s) formatadas para a área de transferência</value></data>
+  <data name="Vm_Open_PathNotFound" xml:space="preserve"><value>Caminho não encontrado: {0}</value></data>
   <data name="Vm_Export_Failed" xml:space="preserve"><value>Falha na exportação: {0}</value></data>
   <data name="Vm_Profile_Saved" xml:space="preserve"><value>Perfil de sessão "{0}" guardado.</value></data>
   <data name="Vm_Profile_Loaded" xml:space="preserve"><value>Perfil de sessão "{0}" carregado ({1} fonte(s)).</value></data>
