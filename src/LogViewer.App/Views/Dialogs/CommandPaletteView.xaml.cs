@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using LogViewer.App.ViewModels;
@@ -44,6 +45,14 @@ public partial class CommandPaletteView : Window
     private void OnResultDoubleClick(object sender, MouseButtonEventArgs e) => CloseWithResult(accepted: true);
 
     private bool _closing;
+
+    /// <summary>Also covers a close that didn't come from <see cref="CloseWithResult"/> (e.g. Alt+F4): it raises
+    /// Deactivated too, and by then DialogResult can no longer be set.</summary>
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _closing = true;
+        base.OnClosing(e);
+    }
 
     private void CloseWithResult(bool accepted)
     {

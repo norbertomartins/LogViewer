@@ -107,6 +107,24 @@ public sealed class MiscDialogsUITests : IDisposable
         palette.Close();
     }
 
+    /// <summary>Closing the palette from outside (e.g. Alt+F4) deactivates it mid-close, which must not try to set
+    /// DialogResult: that threw and took the whole app down.</summary>
+    [Fact]
+    public void CommandPalette_ClosedFromOutside_DoesNotCrashTheApp()
+    {
+        var window = Launch();
+        using var process = System.Diagnostics.Process.GetProcessById(_app.ProcessId);
+        UiHelpers.InvokeMenuPath(window, "Tools", "Command Palette...");
+
+        AutomationElement? FindPalette() => _automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("CommandPalette"));
+        var palette = UiHelpers.WaitFor(FindPalette, "command palette").AsWindow();
+        UiHelpers.WaitFor(() => palette.TryByAutomationId("QueryBox"), "palette query box");
+
+        palette.Close();
+        Assert.True(UiHelpers.WaitUntil(() => process.HasExited || FindPalette() is null), "The palette did not close.");
+        Assert.False(process.WaitForExit(1_500), "The app crashed when the palette was closed.");
+    }
+
     public void Dispose()
     {
         try { _app?.Close(); } catch { }

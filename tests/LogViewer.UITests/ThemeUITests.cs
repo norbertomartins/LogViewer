@@ -61,8 +61,9 @@ public sealed class ThemeUITests : IDisposable
             PixelColorHelpers.RegionContainsColor(image, window, row, c => PixelColorHelpers.IsColorNear(c, DarkLogBackground, 30)),
             "Expected a plain log row's background to be the dark theme's near-black background " +
             $"(~#{DarkLogBackground.R:X2}{DarkLogBackground.G:X2}{DarkLogBackground.B:X2}); it isn't — the dark palette may not be applied.");
+        // 220, not 200: the scanned band includes the row's own text, which is DarkLogForeground (0xD4 = 212).
         Assert.False(
-            PixelColorHelpers.RegionContainsColor(image, window, row, c => c.R > 200 && c.G > 200 && c.B > 200),
+            PixelColorHelpers.RegionContainsColor(image, window, row, c => c.R > 220 && c.G > 220 && c.B > 220),
             "Found a near-white pixel in a log row's background under the dark theme — light theme colors may be leaking through.");
     }
 
