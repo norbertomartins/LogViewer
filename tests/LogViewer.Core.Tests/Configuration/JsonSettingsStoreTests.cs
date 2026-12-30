@@ -106,7 +106,7 @@ public sealed class JsonSettingsStoreTests
         store.Save(original);
         var loaded = store.Load();
 
-        Assert.Equal(18, loaded.SchemaVersion);
+        Assert.Equal(19, loaded.SchemaVersion);
         Assert.False(loaded.AutoTuneForRemoteDesktop);
         Assert.Equal("eventlog:Application", loaded.Layout.ActiveSourceDedupKey);
 
@@ -121,6 +121,28 @@ public sealed class JsonSettingsStoreTests
         Assert.Equal(480, entry.MdiWidth);
         Assert.Equal(320, entry.MdiHeight);
         Assert.True(entry.MdiIsMaximized);
+
+        Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+    }
+
+    [Fact]
+    public void Load_SchemaV18_Migrates_AndRoundTripsAnEventLogFileSource()
+    {
+        var path = TempSettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{ "SchemaVersion": 18, "RecentSources": [ { "Kind": 2, "EventLogChannelName": "System" } ] }""");
+        var store = new JsonSettingsStore(path);
+
+        var settings = store.Load();
+        Assert.Equal(19, settings.SchemaVersion);
+        Assert.Equal(TailSourceKind.EventLog, Assert.Single(settings.RecentSources).Kind);
+
+        settings.RecentSources.Add(new TailSourceSettings { Kind = TailSourceKind.EventLogFile, Path = @"C:\logs\a.evtx" });
+        store.Save(settings);
+        var entry = store.Load().RecentSources[1];
+
+        Assert.Equal(TailSourceKind.EventLogFile, entry.Kind);
+        Assert.Equal(@"C:\logs\a.evtx", entry.Path);
 
         Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
     }
@@ -148,7 +170,7 @@ public sealed class JsonSettingsStoreTests
         Assert.Equal("My Highlights", preset.Name);
         Assert.True(preset.IsEnabled);
         Assert.Equal(["High", "Low"], preset.Rules.Select(r => r.Name));
-        Assert.Equal(18, settings.SchemaVersion);
+        Assert.Equal(19, settings.SchemaVersion);
 
         Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
     }
@@ -164,7 +186,7 @@ public sealed class JsonSettingsStoreTests
         var settings = store.Load();
 
         Assert.Empty(settings.HighlightPresets);
-        Assert.Equal(18, settings.SchemaVersion);
+        Assert.Equal(19, settings.SchemaVersion);
 
         Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
     }
@@ -179,7 +201,7 @@ public sealed class JsonSettingsStoreTests
 
         var settings = store.Load();
 
-        Assert.Equal(18, settings.SchemaVersion);
+        Assert.Equal(19, settings.SchemaVersion);
         Assert.Equal(300, settings.Layout.DetailPanelHeight);
         Assert.False(settings.Layout.IsDetailPanelCollapsed);
         Assert.False(settings.Layout.DetailPanelHoverOpen);

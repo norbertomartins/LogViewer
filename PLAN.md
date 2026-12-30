@@ -561,6 +561,10 @@ Key packages: `CommunityToolkit.Mvvm`, `AvalonDock` (Tabbed + Floating docking p
 
 `EventLogFilterRule { Guid Id, string Name, string? ProviderName, string RegexPattern, bool IsEnabled, EventLogFilterField Field }` — per-source regex filters, independently toggleable. Semantics: no enabled filter → everything passes; at least one enabled → an event must match at least one enabled filter (OR).
 
+### Exported logs (`.evtx`)
+
+`EvtxFileSource` reads an exported log once (`PathType.FilePath`, no `EventLogWatcher`) on a background thread and delivers it oldest first in batches. Only the newest records that fit the ring buffer are formatted, since formatting descriptions is the slow part; a line number is always the record's absolute position in the file, the same numbering `EventLogSearchService.SearchFileAsync` uses, so a search result lands on the right line. `MainViewModel.OpenPath` routes `.evtx` files (by signature or extension, `EvtxFile.IsEvtx`), so every way of opening a path works; the source persists as `TailSourceKind.EventLogFile` (schema v19). Being history, these lines raise no sounds, notifications, threshold alerts or automatic external tools. `SearchableFilePath` stays null, so the text-file features and the MCP file tools never read the binary file.
+
 ## MVVM Structure & Window-Mode Hosting
 
 Core models are plain records/POCOs with no WPF dependency: `HighlightRule`, `Bookmark`, `ExternalToolDefinition`, `EventLogFilterRule`, `AppSettings`.

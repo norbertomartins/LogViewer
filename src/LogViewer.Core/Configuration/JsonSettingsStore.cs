@@ -151,7 +151,9 @@ public sealed class JsonSettingsStore(string filePath, ErrorLog? errorLog = null
         // give pre-v17 files an expanded, manual-toggle-only detail panel, so no field-level migration is needed.
         // v17 -> v18: Layout.IsStatusBarVisible is new; its initializer (true) keeps the status bar shown for pre-v18 files,
         // so no field-level migration is needed.
-        settings.SchemaVersion = 18;
+        // v18 -> v19: TailSourceKind.EventLogFile is new (an exported .evtx file, in TailSourceSettings.Path); it is
+        // appended to the enum, so existing entries keep their meaning and no field-level migration is needed.
+        settings.SchemaVersion = 19;
         return settings;
     }
 

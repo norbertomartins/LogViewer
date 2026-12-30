@@ -54,11 +54,12 @@ public sealed partial class SearchViewModel : ObservableObject
 
     public string TargetDescription => _document.SearchableEventLog is { } eventLog
         ? $"EventLog channel: {eventLog.Channel}"
-        : _document.SearchableFilePath ?? "(nothing to search)";
+        : _document.SearchableEventLogFile ?? _document.SearchableFilePath ?? "(nothing to search)";
 
     /// <summary>Whether to show the "Property" field — only meaningful for a file search over a document
     /// currently in structured (Serilog JSON) view.</summary>
-    public bool CanSearchByProperty => _document.SearchableEventLog is null && _document.IsStructuredView;
+    public bool CanSearchByProperty =>
+        _document.SearchableEventLog is null && _document.SearchableEventLogFile is null && _document.IsStructuredView;
 
     public static IReadOnlyList<string> WellKnownProperties => StructuredFieldResolver.WellKnownFields;
 
@@ -139,6 +140,11 @@ public sealed partial class SearchViewModel : ObservableObject
         if (_document.SearchableEventLog is { } eventLog)
         {
             return _eventLogSearchService.SearchAsync(eventLog.Channel, eventLog.Filters, Pattern, IsRegex, IsCaseSensitive, cancellationToken);
+        }
+
+        if (_document.SearchableEventLogFile is { } evtxPath)
+        {
+            return _eventLogSearchService.SearchFileAsync(evtxPath, [], Pattern, IsRegex, IsCaseSensitive, cancellationToken);
         }
 
         var property = CanSearchByProperty && !string.IsNullOrWhiteSpace(PropertyName) ? PropertyName : null;

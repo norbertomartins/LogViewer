@@ -21,7 +21,7 @@ public sealed class DialogService(ThemeService themeService, IContainerCli conta
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Log files (*.log;*.txt)|*.log;*.txt|Compressed logs (*.gz;*.bz2;*.zst;*.zip)|*.gz;*.bz2;*.zst;*.zip|All files (*.*)|*.*",
+            Filter = "Log files (*.log;*.txt;*.evtx)|*.log;*.txt;*.evtx|Windows event logs (*.evtx)|*.evtx|Compressed logs (*.gz;*.bz2;*.zst;*.zip)|*.gz;*.bz2;*.zst;*.zip|All files (*.*)|*.*",
             Multiselect = true,
         };
 

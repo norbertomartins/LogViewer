@@ -15,8 +15,27 @@ namespace LogViewer.Core.EventLogging;
 [SupportedOSPlatform("windows")]
 public sealed class EventLogSearchService : IEventLogSearchService
 {
-    public async IAsyncEnumerable<SearchResult> SearchAsync(
+    public IAsyncEnumerable<SearchResult> SearchAsync(
         string channelName,
+        IReadOnlyList<EventLogFilterRule> filters,
+        string pattern,
+        bool isRegex,
+        bool isCaseSensitive,
+        CancellationToken cancellationToken) =>
+        SearchAsync(channelName, PathType.LogName, filters, pattern, isRegex, isCaseSensitive, cancellationToken);
+
+    public IAsyncEnumerable<SearchResult> SearchFileAsync(
+        string filePath,
+        IReadOnlyList<EventLogFilterRule> filters,
+        string pattern,
+        bool isRegex,
+        bool isCaseSensitive,
+        CancellationToken cancellationToken) =>
+        SearchAsync(filePath, PathType.FilePath, filters, pattern, isRegex, isCaseSensitive, cancellationToken);
+
+    private static async IAsyncEnumerable<SearchResult> SearchAsync(
+        string source,
+        PathType pathType,
         IReadOnlyList<EventLogFilterRule> filters,
         string pattern,
         bool isRegex,
@@ -30,7 +49,7 @@ public sealed class EventLogSearchService : IEventLogSearchService
 
         var channel = Channel.CreateUnbounded<SearchResult>();
         var producer = Task.Run(
-            () => Produce(channel.Writer, channelName, filters, pattern, isRegex, isCaseSensitive, cancellationToken),
+            () => Produce(channel.Writer, source, pathType, filters, pattern, isRegex, isCaseSensitive, cancellationToken),
             cancellationToken);
 
         await foreach (var result in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
@@ -43,7 +62,8 @@ public sealed class EventLogSearchService : IEventLogSearchService
 
     private static void Produce(
         ChannelWriter<SearchResult> writer,
-        string channelName,
+        string source,
+        PathType pathType,
         IReadOnlyList<EventLogFilterRule> filters,
         string pattern,
         bool isRegex,
@@ -64,7 +84,7 @@ public sealed class EventLogSearchService : IEventLogSearchService
             var filterEvaluator = new EventLogFilterEvaluator();
             filterEvaluator.SetFilters(filters);
 
-            using var reader = new EventLogReader(new EventLogQuery(channelName, PathType.LogName));
+            using var reader = new EventLogReader(new EventLogQuery(source, pathType));
             var lineNumber = 0L;
 
             while (!cancellationToken.IsCancellationRequested)
@@ -75,13 +95,23 @@ public sealed class EventLogSearchService : IEventLogSearchService
                     break;
                 }
 
+                // A file's line numbers are record positions; a channel's count only the events that pass.
+                if (pathType == PathType.FilePath)
+                {
+                    lineNumber++;
+                }
+
                 var formatted = EventRecordFormatter.Format(record);
                 if (formatted is null || !filterEvaluator.PassesFilters(record, formatted))
                 {
                     continue;
                 }
 
-                lineNumber++;
+                if (pathType == PathType.LogName)
+                {
+                    lineNumber++;
+                }
+
                 if (IsMatch(formatted, regex, pattern, comparison))
                 {
                     writer.TryWrite(new SearchResult(lineNumber, 0, formatted));
@@ -91,6 +121,10 @@ public sealed class EventLogSearchService : IEventLogSearchService
         catch (OperationCanceledException)
         {
             // Cooperative cancellation — not a failure.
+        }
+        catch (Exception ex) when (pathType == PathType.FilePath && ex is EventLogException)
+        {
+            failure = new IOException($"Could not read event log file '{source}': {ex.Message}", ex);
         }
         catch (Exception ex)
         {

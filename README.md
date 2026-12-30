@@ -43,6 +43,9 @@ More in the [feature tour](docs/index.md).
 - Real-time ETW provider tailing (`EtwTailSource`) by provider name or GUID (requires elevation).
 - Windows Event Log tailing (`Application`, `System`, custom channels) with independent, combinable regex
   filters (OR semantics across the enabled ones).
+- Exported event logs (`.evtx`) open like any other file — dialog, drag and drop, command line, recent files —
+  and are read once rather than tailed. Events whose provider isn't installed on this machine show their event id
+  and raw values instead of a description.
 - Three window modes — Tabbed, Floating (AvalonDock), and classic MDI (child windows with
   drag/resize/cascade/tile) — sharing the same document view-model, so switching modes never loses scroll
   position, highlights, or bookmarks.
@@ -130,7 +133,7 @@ More in the [feature tour](docs/index.md).
 **Search**
 - Full-text search over a file, independent of the in-memory ring buffer (finds matches already evicted
   from the tail), streaming and cancellable.
-- Search across a whole Event Log channel, on a background thread.
+- Search across a whole Event Log channel or `.evtx` file, on a background thread.
 - Non-modal search window per document — tailing keeps running while a search is in progress.
 
 **Block analysis and similarity**

@@ -1,5 +1,6 @@
 using LogViewer.Core.Configuration;
 using LogViewer.Core.Documents;
+using LogViewer.Core.EventLogging;
 using ModelContextProtocol;
 
 namespace LogViewer.Mcp;
@@ -27,6 +28,11 @@ public static class OpenFileGuard
                 {
                     if (Normalize(candidate) is { } open && string.Equals(open, requested, StringComparison.OrdinalIgnoreCase))
                     {
+                        if (EvtxFile.IsEvtx(open))
+                        {
+                            throw new McpException($"'{path}' is a Windows event log file, which the text file tools can't read.");
+                        }
+
                         return open;
                     }
                 }

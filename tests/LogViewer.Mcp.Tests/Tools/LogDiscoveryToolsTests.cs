@@ -33,6 +33,29 @@ public sealed class LogDiscoveryToolsTests
     }
 
     [Fact]
+    public async Task EventLogFileDocument_IsListedByKind_ButRefusedByTextTools()
+    {
+        const string Path = @"C:\logs\exported.evtx";
+        var catalog = new FakeCatalog([new(Path, null, "exported.evtx", TailSourceKind.EventLogFile, true, false)]);
+        var tools = new LogDiscoveryTools(catalog, new FileLineWindowReader());
+
+        Assert.Equal("EventLogFile", Assert.Single(tools.ListOpenDocuments()).Kind);
+        Assert.Throws<ModelContextProtocol.McpException>(() => OpenFileGuard.Require(catalog, Path));
+        await Assert.ThrowsAsync<ModelContextProtocol.McpException>(() => tools.DescribeSource(Path, CancellationToken.None));
+    }
+
+    [Fact]
+    public void EventLogFileInsideAMerge_IsRefusedByTextTools()
+    {
+        const string Path = @"C:\logs\exported.evtx";
+        var catalog = new FakeCatalog([new("merged:key", null, "merged", TailSourceKind.MergedFiles, true, false, MergedFilePaths: [Path])]);
+
+        var ex = Assert.Throws<ModelContextProtocol.McpException>(() => OpenFileGuard.Require(catalog, Path));
+
+        Assert.Contains("event log", ex.Message);
+    }
+
+    [Fact]
     public async Task DescribeSource_MissingFile_ReturnsExistsFalse()
     {
         var tools = new LogDiscoveryTools(new OpenFiles(@"C:\does\not\exist.log"), new FileLineWindowReader());

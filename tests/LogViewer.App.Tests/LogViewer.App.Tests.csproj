@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\LogViewer.Core.Tests\TestUtilities\EvtxFixture.cs" Link="TestUtilities\EvtxFixture.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\LogViewer.App\LogViewer.App.csproj" />
     <ProjectReference Include="..\..\src\LogViewer.Core\LogViewer.Core.csproj" />
   </ItemGroup>

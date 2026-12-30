@@ -11,7 +11,7 @@ public sealed class TailSourceSettings
 {
     public TailSourceKind Kind { get; set; } = TailSourceKind.File;
 
-    /// <summary>File path (File) or watched directory (DirectoryWatch). Unused for EventLog.</summary>
+    /// <summary>File path (File, EventLogFile) or watched directory (DirectoryWatch). Unused for EventLog.</summary>
     public string Path { get; set; } = string.Empty;
 
     /// <summary>For a <c>.zip</c> <see cref="Path"/>: the entry that was opened (so restore reopens the same one).</summary>

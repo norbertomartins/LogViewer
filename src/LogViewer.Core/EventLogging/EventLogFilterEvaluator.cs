@@ -46,7 +46,7 @@ internal sealed class EventLogFilterEvaluator
             var value = filter.Field switch
             {
                 EventLogFilterField.ProviderName => record.ProviderName ?? string.Empty,
-                EventLogFilterField.Level => EventRecordFormatter.SafeGet(() => record.LevelDisplayName) ?? string.Empty,
+                EventLogFilterField.Level => EventRecordFormatter.LevelName(record),
                 _ => formattedMessage,
             };
 

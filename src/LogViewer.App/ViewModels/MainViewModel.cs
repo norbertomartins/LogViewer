@@ -143,9 +143,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<TailDocumentViewModel> Documents => Host.Documents;
 
-    /// <summary>The "Recent Files" menu only ever showed plain files — <see cref="RecentSources"/> restore-tracks
+    /// <summary>The "Recent Files" menu only shows files (text and .evtx) — <see cref="RecentSources"/> restore-tracks
     /// all three source kinds, so this filters back down to what that menu should display.</summary>
-    public IReadOnlyList<TailSourceSettings> RecentFiles => _settings.RecentSources.Where(r => r.Kind == TailSourceKind.File).ToList();
+    public IReadOnlyList<TailSourceSettings> RecentFiles => _settings.RecentSources
+        .Where(r => r.Kind is TailSourceKind.File or TailSourceKind.EventLogFile).ToList();
 
     /// <summary>Exposed read-only so <c>MainWindow</c> can apply the saved window bounds/docking layout on load.</summary>
     public WindowLayoutSettings WindowLayout => _settings.Layout;
@@ -213,6 +214,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public TailDocumentViewModel OpenPath(string path, string? archiveEntry = null)
     {
         var fullPath = Path.GetFullPath(path);
+        if (archiveEntry is null && EvtxFile.IsEvtx(fullPath))
+        {
+            return OpenEventLogFile(fullPath);
+        }
+
         if (archiveEntry is null && CompressedLogFile.Detect(fullPath) == CompressionKind.Zip)
         {
             try
@@ -257,6 +263,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         RecordRecent(new TailSourceSettings { Kind = TailSourceKind.File, Path = fullPath, ArchiveEntry = archiveEntry });
+        return document!;
+    }
+
+    /// <summary>Opens (or activates) an exported Windows event log file, read once rather than tailed.</summary>
+    private TailDocumentViewModel OpenEventLogFile(string fullPath)
+    {
+        var dedupKey = ComputeDedupKey(TailSourceKind.EventLogFile, fullPath, null, null);
+        if (!TryActivateExisting(dedupKey, out var document))
+        {
+            var source = new EvtxFileSource(fullPath, _settings.RingBufferCapacity);
+            document = AddDocument(source, dedupKey,
+                isStructuredView: FindExistingOverride(TailSourceKind.EventLogFile, fullPath, pattern: null, eventLogChannel: null) ?? false);
+        }
+
+        RecordRecent(new TailSourceSettings { Kind = TailSourceKind.EventLogFile, Path = fullPath });
         return document!;
     }
 
@@ -424,6 +445,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OpenMergedFiles()
     {
         var paths = _dialogService.ShowOpenMergedSourcesDialog();
+        if (paths is { Count: >= 2 } && paths.FirstOrDefault(EvtxFile.IsEvtx) is { } eventLogFile)
+        {
+            // Merging interleaves text lines; an .evtx is binary and would only add garbage.
+            StatusMessage = Loc.Format("Vm_Merge_EvtxNotSupported", Path.GetFileName(eventLogFile));
+            return;
+        }
+
         if (paths is not { Count: >= 2 })
         {
             if (paths is { Count: 1 })
@@ -1282,6 +1310,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var document = entry.Kind switch
             {
                 TailSourceKind.File when File.Exists(entry.Path) => OpenPath(entry.Path, entry.ArchiveEntry),
+                TailSourceKind.EventLogFile when File.Exists(entry.Path) => OpenEventLogFile(Path.GetFullPath(entry.Path)),
                 // Restored even when the directory is currently missing — DirectoryWatchTailSource itself
                 // waits for it to (re)appear and picks up matching files automatically once it does, so a
                 // folder that was deleted between sessions (or gets recreated by e.g. a deploy step after
@@ -1499,7 +1528,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private static string ComputeDedupKey(TailSourceKind kind, string path, string? pattern, string? eventLogChannel, string? archiveEntry = null) => kind switch
     {
         TailSourceKind.File when archiveEntry is not null => $"{Path.GetFullPath(path)}!{archiveEntry}",
-        TailSourceKind.File => Path.GetFullPath(path),
+        // An exported event log shares the plain path key, so it replaces any older File entry for the same .evtx.
+        TailSourceKind.File or TailSourceKind.EventLogFile => Path.GetFullPath(path),
         TailSourceKind.DirectoryWatch => $"dirwatch:{Path.GetFullPath(path)}|{pattern}",
         TailSourceKind.EventLog => $"eventlog:{eventLogChannel}",
         TailSourceKind.RemoteHttp or TailSourceKind.RemoteWebSocket => $"remote:{path}",

@@ -65,7 +65,7 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 | 5.1 | ✅ Arquivos `.zip`, `.bz2`, `.zst` | P2 | M | Mesmo padrão do `CompressedLogFile` (descompactar para temp). `.zip` com vários ficheiros pede escolha. |
 | 5.2 | ✅ Diálogo dedicado para `kubectl logs -f` / `docker logs -f` | P2 | M | O `ProcessTailSource` já funciona; falta UX para escolher contexto/namespace/pod/container. |
 | 5.3 | EventLog remoto via WinRM | P3 | L | Adiado na Fase 7 (não existe cliente WS-Man leve para .NET). |
-| 5.4 | Abrir ficheiros `.evtx` | P1 | M | Registos exportados de outra máquina; cobre parte do 5.3. `EventLogQuery` aceita `PathType.FilePath`; hoje `WindowsEventLogSource` e `EventLogSearchService` só usam `PathType.LogName`. É uma leitura única, sem `EventLogWatcher`. Ligar também a arrastar/largar e aos argumentos (3.9). |
+| 5.4 | ✅ Abrir ficheiros `.evtx` | P1 | M | `EvtxFileSource`: leitura única em segundo plano, com pesquisa no ficheiro inteiro. Fora de âmbito: `.evtx` dentro de `.zip`, em fusões e em pastas vigiadas; navegador do ficheiro completo. |
 | 5.5 | Receber syslog (UDP/TCP) e OpenTelemetry (OTLP) | P3 | L | Novos `ITailSource` que escutam numa porta; o parser de syslog já existe. Começar pelo syslog e escutar só em `127.0.0.1` por omissão. |
 
 ## 6. MCP
@@ -91,16 +91,15 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 ## Ordem sugerida
 
 Feitos: todos os P1 (Fase 10); 2.1, 3.2, 3.3, 3.6, 3.7, 4.2, 6.2 (Fase 11); 3.5, 3.8, 4.3, 5.1, 5.2 (Fase 12);
-1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 3.9 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
+1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 3.9 e 5.4 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
 hosts reais e o diálogo de contentores contra um Docker/Kubernetes real (nenhum dos dois está instalado na máquina de
 desenvolvimento). Restam:
 
 1. **1.5** — verificação manual da instância única (minutos).
-2. **5.4** — abrir ficheiros `.evtx`.
-3. **2.3** — filtros no navegador do ficheiro completo (índice em background das linhas que passam o filtro).
-4. **7.3** — ocultar dados sensíveis ao exportar.
-5. **4.5** — pesquisar em todos os documentos ou numa pasta.
-6. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
-7. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
+2. **2.3** — filtros no navegador do ficheiro completo (índice em background das linhas que passam o filtro).
+3. **7.3** — ocultar dados sensíveis ao exportar.
+4. **4.5** — pesquisar em todos os documentos ou numa pasta.
+5. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
+6. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
 
 Manutenção, quando se mexer nessas áreas: **1.6**, **1.7**, **1.8**.

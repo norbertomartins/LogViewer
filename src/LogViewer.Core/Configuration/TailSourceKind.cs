@@ -24,4 +24,8 @@ public enum TailSourceKind
 
     /// <summary>A real-time Event Tracing for Windows (ETW) provider.</summary>
     Etw,
+
+    /// <summary>An exported Windows event log (<c>.evtx</c>) file, read once
+    /// (<see cref="TailSourceSettings.Path"/> holds the file path).</summary>
+    EventLogFile,
 }

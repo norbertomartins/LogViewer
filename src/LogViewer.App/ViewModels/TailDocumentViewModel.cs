@@ -29,6 +29,8 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
 {
     private readonly ITailSource _source;
     private readonly bool _isMergedSource;
+    // An exported log is past history: its lines must not raise live alerts (sounds, notifications, external tools).
+    private readonly bool _isHistoricalSource;
     private readonly RingLineBuffer _buffer;
     private ILogLineParser _lineParser;
     private readonly HighlightEngine _highlightEngine = new();
@@ -603,6 +605,7 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
     {
         _source = source;
         _isMergedSource = source is MergedTailSource;
+        _isHistoricalSource = source is EvtxFileSource;
         SourcePath = sourcePath;
         _lineParser = LogLineParsers.Create(structuredFormatId) ?? new SerilogLogLineParser();
         _structuredFormatId = _lineParser.FormatId;
@@ -759,6 +762,8 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         DirectoryWatchTailSource dirWatch => string.Format(Loc.Get("Vm_Doc_Tab_WatchedFolder"), dirWatch.DirectoryPath),
         FileTailSource file => string.Format(
             Loc.Get("Vm_Doc_Tab_FileAndFolder"), Path.GetDirectoryName(file.FilePath), Path.GetFileName(file.FilePath)),
+        EvtxFileSource evtx => string.Format(
+            Loc.Get("Vm_Doc_Tab_FileAndFolder"), Path.GetDirectoryName(evtx.FilePath), Path.GetFileName(evtx.FilePath)),
         MergedTailSource merged => BuildMergedTabToolTip(merged.FilePaths),
         _ => null,
     };
@@ -785,11 +790,15 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         ProcessTailSource => TailSourceKind.Process,
         SshTailSource => TailSourceKind.Ssh,
         EtwTailSource => TailSourceKind.Etw,
+        EvtxFileSource => TailSourceKind.EventLogFile,
         _ => TailSourceKind.EventLog,
     };
 
     /// <summary>The EventLog channel + filters a full-channel search should scan, or null for file-backed documents.</summary>
     public (string Channel, IReadOnlyList<EventLogFilterRule> Filters)? SearchableEventLog { get; }
+
+    /// <summary>The exported <c>.evtx</c> file a full-log search should scan, or null for other documents.</summary>
+    public string? SearchableEventLogFile => (_source as EvtxFileSource)?.FilePath;
 
     public event Action? SearchRequested;
 
@@ -1617,11 +1626,17 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
             if (match is not null)
             {
                 _highlightedLineNumbers.Add(line.LineNumber);
-                TryAutoTriggerExternalTools(match.RuleId, line);
-                TryRaiseThresholdAlert(match.RuleId, line);
+                if (!_isHistoricalSource)
+                {
+                    TryAutoTriggerExternalTools(match.RuleId, line);
+                    TryRaiseThresholdAlert(match.RuleId, line);
+                }
             }
 
-            TryPlaySoundAlert(line, structured);
+            if (!_isHistoricalSource)
+            {
+                TryPlaySoundAlert(line, structured);
+            }
 
             var item = CreateLine(line.LineNumber, line.Text, structured, match, _bookmarks.IsBookmarked(line.LineNumber));
             if (!_isMergedSource)
@@ -1633,7 +1648,7 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
             displayItems.Add(item);
         }
 
-        _initialLoadSeen = true;
+        _initialLoadSeen = !_isHistoricalSource; // stays false so later batches of history never alert as new
 
         _buffer.AppendRange(lines);
 
