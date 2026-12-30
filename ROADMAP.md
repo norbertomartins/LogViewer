@@ -6,7 +6,8 @@ temporal (Δ, ir para hora, filtro por intervalo), formatos personalizados por r
 correlação + agrupamento de exceções.
 
 Prioridade: **P1** = maior impacto / custo moderado, **P2** = útil, **P3** = oportunista.
-Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = feito (Fases 10–16, ver `PLAN.md`).
+Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = feito (Fases 10–16 e
+entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5, 7.3 e 7.4 vêm da revisão de dezembro de 2026.
 
 ---
 
@@ -18,6 +19,10 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 | 1.2 | Passagem manual interativa às Fases 7–9 | P1 | S | **Parcial:** submenu de correlação e popup 🕐 agora cobertos por testes FlaUI (encontrou e corrigiu um bug: `_` tratado como tecla de acesso); pt-PT verificado por capturas (popup 🕐, painel de exceções). Falta: toast de alerta real, SSH/ETW contra host real. |
 | 1.3 | ✅ Testes FlaUI para os diálogos da Fase 7 (Compare Files, Stats) | P2 | S | Mesmo padrão de `Phase9UITests` (procurar janelas com owner nos descendentes do desktop). |
 | 1.4 | ✅ Teste de carga do navegador do ficheiro completo com ficheiro de vários GB | P2 | S | Medir tempo de indexação e memória; benchmark em `benchmarks/` para `FileLineIndex.UpdateAsync`/`ReadLines`. |
+| 1.5 | Verificação manual da instância única | P1 | S | "Abrir com" a partir do Explorador, reabrir a partir do tabuleiro, janela normal ao lado de uma elevada, pasta como argumento. O resto está coberto por `CommandLineUITests`. |
+| 1.6 | Pesquisa por propriedade com o formato fixado pelo utilizador | P3 | S | `FileFullTextSearchService` usa sempre o formato detetado no ficheiro e ignora o que foi escolhido no documento. |
+| 1.7 | Dividir `TailDocumentViewModel` (~2500 linhas) e `MainViewModel` (~1500) | P3 | M | Aos poucos, sem mudar comportamento: filtros, notas e timeline primeiro. |
+| 1.8 | Avisos do CI | P3 | S | Ações em Node 20 descontinuado (`checkout`, `setup-dotnet`, `upload-artifact`) e aviso de nulabilidade em `_rulesById`. |
 
 ## 2. Desempenho e escala
 
@@ -40,6 +45,8 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 | 3.6 | ✅ Espaço vazio de ~220 px por baixo do documento | P2 | S | Causa: sem linha selecionada, o conversor da altura do painel de detalhe recebia `UnsetValue` (não `null`) e reservava 220 px. |
 | 3.7 | ✅ Caixa de filtro de texto invisível na barra do documento | P2 | S | Estilo explícito `ToolbarTextBoxStyle` (o `ToolBar` impõe um estilo sem borda). |
 | 3.8 | ✅ Resultados de pesquisa na faixa de marcadores | P3 | S | Complemento do 3.1. |
+| 3.9 | ✅ Abrir por argumento / "Abrir com", com instância única | P1 | M | `SingleInstanceService`; `--new-instance` abre uma janela independente. |
+| 3.10 | Aviso de nova versão | P3 | S | Consultar a última release do GitHub. Deve poder desligar-se, porque é a app a contactar a rede por iniciativa própria. |
 
 ## 4. Análise
 
@@ -49,6 +56,7 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 | 4.2 | ✅ Correlação entre documentos | P2 | M | "Filtrar por este ID em todos os documentos abertos" ou abrir uma vista merged filtrada pelo ID. |
 | 4.3 | ✅ Painel de exceções em tempo real | P3 | S | Atualizar grupos à medida que chegam linhas (hoje é um snapshot com "Atualizar"). |
 | 4.4 | ✅ Vista em colunas para logs estruturados | P2 | L | Grelha com colunas escolhidas das propriedades, ordenável e filtrável por valor. |
+| 4.5 | Pesquisar em todos os documentos abertos ou numa pasta | P2 | M | Reutilizar `FileFullTextSearchService` por ficheiro; resultados agrupados por ficheiro, com limite e cancelamento. |
 
 ## 5. Formatos e fontes
 
@@ -57,6 +65,8 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 | 5.1 | ✅ Arquivos `.zip`, `.bz2`, `.zst` | P2 | M | Mesmo padrão do `CompressedLogFile` (descompactar para temp). `.zip` com vários ficheiros pede escolha. |
 | 5.2 | ✅ Diálogo dedicado para `kubectl logs -f` / `docker logs -f` | P2 | M | O `ProcessTailSource` já funciona; falta UX para escolher contexto/namespace/pod/container. |
 | 5.3 | EventLog remoto via WinRM | P3 | L | Adiado na Fase 7 (não existe cliente WS-Man leve para .NET). |
+| 5.4 | Abrir ficheiros `.evtx` | P1 | M | Registos exportados de outra máquina; cobre parte do 5.3. `EventLogQuery` aceita `PathType.FilePath`; hoje `WindowsEventLogSource` e `EventLogSearchService` só usam `PathType.LogName`. É uma leitura única, sem `EventLogWatcher`. Ligar também a arrastar/largar e aos argumentos (3.9). |
+| 5.5 | Receber syslog (UDP/TCP) e OpenTelemetry (OTLP) | P3 | L | Novos `ITailSource` que escutam numa porta; o parser de syslog já existe. Começar pelo syslog e escutar só em `127.0.0.1` por omissão. |
 
 ## 6. MCP
 
@@ -73,15 +83,24 @@ Esforço: **S** ≈ ≤1 dia, **M** ≈ 2–4 dias, **L** ≈ 1 semana+. ✅ = f
 |---|------|------|---------|-------|
 | 7.1 | ✅ Anotações/notas em linhas | P2 | M | Persistidas por ficheiro (caminho + nº de linha + hash do texto para detetar mudanças). |
 | 7.2 | ✅ Relatório de incidente | P3 | M | Exportar excerto (linhas selecionadas/bookmarks + anotações + grupos de exceções) para HTML ou Markdown. |
+| 7.3 | Ocultar dados sensíveis ao exportar | P2 | M | Tokens, emails, IPs e regras próprias, aplicados às exportações, à cópia e ao relatório de incidente. Mostrar o resultado antes de gravar. Avaliar aplicar também às respostas do MCP. |
+| 7.4 | Alertas por webhook (Teams, Slack) | P3 | M | Complementa as notificações e o som. Envia linhas de log para fora da máquina: desligado por omissão, com limite de frequência, e a pensar em conjunto com o 7.3. |
 
 ---
 
 ## Ordem sugerida
 
 Feitos: todos os P1 (Fase 10); 2.1, 3.2, 3.3, 3.6, 3.7, 4.2, 6.2 (Fase 11); 3.5, 3.8, 4.3, 5.1, 5.2 (Fase 12);
-1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16). Falta do 1.2 o toast real, SSH/ETW contra
+1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 3.9 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
 hosts reais e o diálogo de contentores contra um Docker/Kubernetes real (nenhum dos dois está instalado na máquina de
 desenvolvimento). Restam:
 
-1. **2.3** — filtros no navegador do ficheiro completo (índice em background das linhas que passam o filtro).
-2. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
+1. **1.5** — verificação manual da instância única (minutos).
+2. **5.4** — abrir ficheiros `.evtx`.
+3. **2.3** — filtros no navegador do ficheiro completo (índice em background das linhas que passam o filtro).
+4. **7.3** — ocultar dados sensíveis ao exportar.
+5. **4.5** — pesquisar em todos os documentos ou numa pasta.
+6. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
+7. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
+
+Manutenção, quando se mexer nessas áreas: **1.6**, **1.7**, **1.8**.
