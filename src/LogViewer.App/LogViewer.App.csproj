@@ -29,4 +29,8 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LogViewer.App.Tests" />
+  </ItemGroup>
+
 </Project>

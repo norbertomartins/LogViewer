@@ -11,6 +11,16 @@ public static class LineMatcher
 
     public static bool TryCreate(string? pattern, bool isRegex, bool caseSensitive, out Func<string, bool> isMatch, out string? error)
     {
+        var created = TryCreateWithTimeouts(pattern, isRegex, caseSensitive, out var match, out error);
+        isMatch = line => match(line) == true;
+        return created;
+    }
+
+    /// <summary><see cref="TryCreate"/> telling a regex timeout (null) apart from no match, for callers that must
+    /// not treat an unknown result as "doesn't match".</summary>
+    internal static bool TryCreateWithTimeouts(
+        string? pattern, bool isRegex, bool caseSensitive, out Func<string, bool?> isMatch, out string? error)
+    {
         isMatch = static _ => false;
         error = null;
         if (string.IsNullOrEmpty(pattern))
@@ -45,7 +55,7 @@ public static class LineMatcher
             }
             catch (RegexMatchTimeoutException)
             {
-                return false;
+                return null;
             }
         };
         return true;

@@ -24,6 +24,9 @@ public partial class FileBrowserView : Window
                 _viewModel.ScrollToIndexRequested += OnScrollToIndexRequested;
             }
         };
+        LineListView.PreviewMouseDown += (_, _) => _viewModel?.NotifyUserMoved();
+        LineListView.PreviewMouseWheel += (_, _) => _viewModel?.NotifyUserMoved();
+        LineListView.PreviewKeyDown += (_, _) => _viewModel?.NotifyUserMoved();
         Loaded += async (_, _) =>
         {
             if (_viewModel is not null)
@@ -34,7 +37,7 @@ public partial class FileBrowserView : Window
         Closed += (_, _) => _viewModel?.Dispose();
     }
 
-    private void OnScrollToIndexRequested(int index)
+    private void OnScrollToIndexRequested(int index, bool focus)
     {
         Dispatcher.BeginInvoke(() =>
         {
@@ -44,7 +47,10 @@ public partial class FileBrowserView : Window
             }
 
             LineListView.ScrollIntoView(LineListView.Items[index]);
-            LineListView.Focus();
+            if (focus)
+            {
+                LineListView.Focus();
+            }
         }, DispatcherPriority.Background);
     }
 }

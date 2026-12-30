@@ -1609,7 +1609,7 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         var raw = TextForParsing(line.Text);
         var structured = IsStructuredView && _lineParser.TryParse(raw, out var parsed) ? parsed : null;
         var match = _highlightEngine.Evaluate(line.Text, structured);
-        var severity = LogLevelSeverity.Rank(structured?.Level) ?? LogLevelNormalizer.GuessSeverityFromLine(raw);
+        var severity = LogLevelSeverity.RankOfLine(structured?.Level, raw);
         return new PreparedLine(line, structured, match, severity, version);
     }
 

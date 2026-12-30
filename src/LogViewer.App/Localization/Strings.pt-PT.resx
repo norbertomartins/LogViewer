@@ -752,4 +752,11 @@
   <data name="Grid_Ctx_CopyValue" xml:space="preserve"><value>Copiar valor</value></data>
   <data name="Vm_Grid_NoEvents" xml:space="preserve"><value>Sem eventos estruturados no buffer: nenhuma linha corresponde ao formato estruturado deste documento (pode mudá-lo na barra de ferramentas).</value></data>
   <data name="Vm_Grid_Summary" xml:space="preserve"><value>A mostrar {0:N0} de {1:N0} eventos</value></data>
+  <data name="Browser_Filter" xml:space="preserve"><value>Filtro:</value></data>
+  <data name="Browser_Filter_ToolTip" xml:space="preserve"><value>Mostrar apenas as linhas do ficheiro completo que correspondem a este texto/regex</value></data>
+  <data name="Browser_ClearFilter_ToolTip" xml:space="preserve"><value>Limpar os filtros de texto e de nível</value></data>
+  <data name="Vm_Browser_FilterCount" xml:space="preserve"><value>{0:N0} de {1:N0} linhas</value></data>
+  <data name="Vm_Browser_FilterEmpty" xml:space="preserve"><value>Nenhuma linha passa o filtro.</value></data>
+  <data name="Vm_Browser_LineFiltered" xml:space="preserve"><value>A linha {0} está oculta pelo filtro — a mostrar a linha {1}.</value></data>
+  <data name="Vm_Browser_FilterStillRunning" xml:space="preserve"><value>O filtro ainda está a correr — a contagem só abrange as linhas já filtradas.</value></data>
 </root>

@@ -2,6 +2,7 @@ using LogViewer.Core.Structured;
 
 namespace LogViewer.Core.Tests.Structured;
 
+[Collection("ParserRegistry")]
 public sealed class RegexLogLineParserTests
 {
     private static RegexLogLineParser Create(string pattern, string? timestampFormat = null, bool utc = true)

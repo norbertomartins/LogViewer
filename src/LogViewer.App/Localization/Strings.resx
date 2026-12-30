@@ -752,4 +752,11 @@
   <data name="Grid_Ctx_CopyValue" xml:space="preserve"><value>Copy Value</value></data>
   <data name="Vm_Grid_NoEvents" xml:space="preserve"><value>No structured events in the buffer: no line matches this document’s structured format (you can change it in the toolbar).</value></data>
   <data name="Vm_Grid_Summary" xml:space="preserve"><value>Showing {0:N0} of {1:N0} events</value></data>
+  <data name="Browser_Filter" xml:space="preserve"><value>Filter:</value></data>
+  <data name="Browser_Filter_ToolTip" xml:space="preserve"><value>Show only the lines of the whole file that match this text/regex</value></data>
+  <data name="Browser_ClearFilter_ToolTip" xml:space="preserve"><value>Clear the text and level filters</value></data>
+  <data name="Vm_Browser_FilterCount" xml:space="preserve"><value>{0:N0} of {1:N0} lines</value></data>
+  <data name="Vm_Browser_FilterEmpty" xml:space="preserve"><value>No lines pass the filter.</value></data>
+  <data name="Vm_Browser_LineFiltered" xml:space="preserve"><value>Line {0} is hidden by the filter — showing line {1}.</value></data>
+  <data name="Vm_Browser_FilterStillRunning" xml:space="preserve"><value>The filter is still running — the count covers only the lines filtered so far.</value></data>
 </root>

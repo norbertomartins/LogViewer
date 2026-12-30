@@ -455,6 +455,15 @@
   the index's incremental update already covers them.
   Tests: 353 Core / 38 Mcp / 235 App / 44 FlaUI, all green.
 
+- **Filters in the whole-file browser (ROADMAP 2.3) — done.** `FilteredLineIndex` (Core/Indexing) holds one bit per
+  line plus a running count per 1024-line block, so memory stays flat even when every line passes (~13 MB per 100M
+  lines); list row -> line number is a binary search over the counts, line number -> row is direct. It scans only new
+  lines, publishes while scanning, and never treats an unterminated last line as final. `LineFilterSpec` (Core/Search)
+  combines text/regex, exclusion and minimum level with the live document's rules. `FileLineIndex.Generation` tells the
+  filter that the shared index was rebuilt, whichever owner noticed. `VirtualFileLineList` maps rows through the filter
+  and reads sparse pages in one pass (`ReadLines` with a list of numbers). Time-range and correlation filters are not
+  included, and the filter isn't saved.
+
 - **Open from the command line / Explorer, single instance — done.** `LogViewer.App.exe <path>...` (what Explorer's
   "Open with" runs) opens the paths through the same logic as drag-drop, after the saved dock layout is applied.
   `SingleInstanceService` hands later launches to the running window: a named mutex used only via `createdNew` plus a

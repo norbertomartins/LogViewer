@@ -122,6 +122,9 @@ More in the [feature tour](docs/index.md).
   go-to-time requests older than the buffer open it automatically. The index is shared with the open
   document (which builds it while opening the file) and cached on disk for large files, so the browser
   usually opens instantly.
+- Filter the whole file in that browser by text/regex (or exclude it) and minimum level: matching lines are
+  found in the background and appear as they are found. Find, count, go to line/time and follow end then work
+  on the lines shown.
 
 **Exceptions**
 - Exceptions panel: every exception/stack trace (structured `@x`/`Exception` fields, plain-text .NET/Java

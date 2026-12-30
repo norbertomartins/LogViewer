@@ -30,7 +30,7 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 |---|------|------|---------|-------|
 | 2.1 | ✅ Persistir o índice de linhas em disco (cache por caminho + tamanho + mtime) | P2 | M | Evita reindexar ficheiros enormes a cada abertura do navegador; invalidar se o ficheiro encolher ou o início mudar. |
 | 2.2 | ✅ Pesquisa no navegador do ficheiro completo | P1 | M | Reutilizar `FileFullTextSearchService` com resultados incrementais e barra de progresso; "seguinte/anterior" salta no `VirtualFileLineList`. |
-| 2.3 | Filtros no navegador do ficheiro completo | P2 | L | Pede um índice de "linhas que passam o filtro" construído em background (lista de números de linha) em vez de filtrar a vista. |
+| 2.3 | ✅ Filtros no navegador do ficheiro completo | P2 | L | Texto/regex (ou excluir) e nível mínimo. `FilteredLineIndex`: um bit por linha, construído em segundo plano. Fora de âmbito: filtros de intervalo de tempo e de correlação, e guardar o filtro. |
 | 2.4 | ✅ Índice partilhado entre documento e navegador | P3 | M | O `FileTailSource` conta as linhas ao abrir através do índice partilhado (`FileLineIndexCache`); o navegador, o MCP e os relatórios reutilizam-no. |
 
 ## 3. UX
@@ -91,15 +91,14 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 ## Ordem sugerida
 
 Feitos: todos os P1 (Fase 10); 2.1, 3.2, 3.3, 3.6, 3.7, 4.2, 6.2 (Fase 11); 3.5, 3.8, 4.3, 5.1, 5.2 (Fase 12);
-1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 3.9 e 5.4 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
+1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 2.3, 3.9 e 5.4 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
 hosts reais e o diálogo de contentores contra um Docker/Kubernetes real (nenhum dos dois está instalado na máquina de
 desenvolvimento). Restam:
 
 1. **1.5** — verificação manual da instância única (minutos).
-2. **2.3** — filtros no navegador do ficheiro completo (índice em background das linhas que passam o filtro).
-3. **7.3** — ocultar dados sensíveis ao exportar.
-4. **4.5** — pesquisar em todos os documentos ou numa pasta.
-5. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
-6. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
+2. **7.3** — ocultar dados sensíveis ao exportar.
+3. **4.5** — pesquisar em todos os documentos ou numa pasta.
+4. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
+5. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
 
 Manutenção, quando se mexer nessas áreas: **1.6**, **1.7**, **1.8**.

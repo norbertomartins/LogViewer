@@ -6,6 +6,10 @@ public static class LogLevelSeverity
 {
     public static readonly IReadOnlyList<string> Levels = ["Verbose", "Debug", "Information", "Warning", "Error", "Fatal"];
 
+    /// <summary>The severity a level filter sees for a line: its parsed (or, for a continuation line, inherited)
+    /// level when recognized, else the most severe level word in the text; null when neither.</summary>
+    public static int? RankOfLine(string? level, string text) => Rank(level) ?? LogLevelNormalizer.GuessSeverityFromLine(text);
+
     /// <summary>Higher is more severe; null for an unrecognized or missing level name.</summary>
     public static int? Rank(string? level)
     {

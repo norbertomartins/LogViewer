@@ -73,6 +73,33 @@ public sealed class Phase9UITests : IDisposable
     }
 
     [Fact]
+    public void BrowseWholeFile_Filter_ShowsOnlyTheMatchingRows()
+    {
+        var window = LaunchRestoring("payments-service.log");
+        ToolbarButton(window, "Browse whole file").AsButton().Invoke();
+
+        var browser = WaitForTopLevelWindow("Whole file");
+        var list = UiHelpers.WaitFor(() => browser.TryByAutomationId("LineListView"), "browser line list");
+        var box = UiHelpers.WaitFor(
+            () => browser.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit).And(cf.ByName("Text filter"))), "filter box");
+        box.Patterns.Value.Pattern.SetValue("ERROR");
+
+        var total = File.ReadLines(AppExeLocator.Sample("timeline", "payments-service.log")).ToList();
+        var expected = $"{total.Count(l => l.Contains("ERROR", StringComparison.OrdinalIgnoreCase)):N0} of {total.Count:N0} lines";
+        Assert.True(UiHelpers.WaitUntil(() => browser.TryByAutomationId("FilterCountLabel")?.Name == expected),
+            $"The filter did not report '{expected}'.");
+
+        bool OnlyMatches()
+        {
+            var rows = list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem));
+            return rows.Length > 0 && rows.All(row => row.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+                .Any(t => t.Name?.Contains("ERROR", StringComparison.Ordinal) == true));
+        }
+
+        Assert.True(UiHelpers.WaitUntil(OnlyMatches), "The list shows rows that don't match the filter.");
+    }
+
+    [Fact]
     public void Exceptions_OpensTheGroupsPanel()
     {
         var window = LaunchRestoring("payments-service.log");

@@ -51,6 +51,7 @@ public sealed partial class FileLineIndex
     private long _fileLength;
     private byte[] _head = [];
     private volatile bool _resetRequested;
+    private long _generation;
 
     public FileLineIndex(string path, int stride = DefaultStride)
     {
@@ -74,6 +75,41 @@ public sealed partial class FileLineIndex
             {
                 return _completeLineCount + (_fileLength > _indexedOffset ? 1 : 0);
             }
+        }
+    }
+
+    /// <summary>Incremented every time the index is thrown away and rebuilt (truncation, rotation, rewrite). The index
+    /// is shared, so another owner's update may be the one that saw <see cref="LineIndexUpdate.Rebuilt"/>: anything
+    /// derived from line numbers compares this instead of relying on its own update's result.</summary>
+    public long Generation
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _generation;
+            }
+        }
+    }
+
+    /// <summary>Newline-terminated lines: the ones that can't change any more (within a generation).</summary>
+    public long CompleteLineCount
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _completeLineCount;
+            }
+        }
+    }
+
+    /// <summary><see cref="Generation"/>, newline-terminated line count and <see cref="LineCount"/>, read together.</summary>
+    internal (long Generation, long CompleteLines, long Lines) GetState()
+    {
+        lock (_sync)
+        {
+            return (_generation, _completeLineCount, _completeLineCount + (_fileLength > _indexedOffset ? 1 : 0));
         }
     }
 
@@ -296,6 +332,7 @@ public sealed partial class FileLineIndex
 
     private void ResetLocked()
     {
+        _generation++;
         _checkpoints.Clear();
         _encoding = null;
         _indexedOffset = 0;
@@ -357,12 +394,126 @@ public sealed partial class FileLineIndex
     }
 
     /// <summary>
+    /// Reads the given lines (1-based, strictly ascending) through one open file: consecutive or nearby numbers share
+    /// the sequential read, and it only seeks when a checkpoint lies between the current position and the next wanted
+    /// line. Numbers past the indexed file are left out.
+    /// </summary>
+    public IReadOnlyList<IndexedLine> ReadLines(IReadOnlyList<long> lineNumbers)
+    {
+        if (lineNumbers.Count == 0)
+        {
+            return [];
+        }
+
+        long lineCount;
+        Encoding encoding;
+        var seeks = new (long Line, long Offset)[lineNumbers.Count];
+        lock (_sync)
+        {
+            if (_encoding is null || _checkpoints.Count == 0)
+            {
+                return [];
+            }
+
+            lineCount = _completeLineCount + (_fileLength > _indexedOffset ? 1 : 0);
+            encoding = _encoding;
+            for (var i = 0; i < seeks.Length; i++)
+            {
+                var k = (int)Math.Clamp((lineNumbers[i] - 1) / Stride, 0, _checkpoints.Count - 1);
+                seeks[i] = ((long)k * Stride + 1, _checkpoints[k]);
+            }
+        }
+
+        var result = new List<IndexedLine>(lineNumbers.Count);
+        using var stream = OpenShared();
+        var pool = ArrayPool<byte>.Shared;
+        var buffer = pool.Rent(64 * 1024);
+        var pending = new ArrayBufferWriter<byte>();
+        var lineEnds = new List<long>();
+        try
+        {
+            long lineNumber = 0;   // the line starting at lineStart; 0 before the first seek
+            long lineStart = 0;
+            long chunkStart = 0;
+            var length = 0;        // bytes of the buffered chunk
+            var consumed = 0;      // bytes of it already assigned to lines
+            var nextEnd = 0;
+
+            for (var i = 0; i < lineNumbers.Count; i++)
+            {
+                var wanted = lineNumbers[i];
+                if (wanted < 1 || wanted > lineCount)
+                {
+                    continue;
+                }
+
+                if (seeks[i].Line > lineNumber)
+                {
+                    (lineNumber, lineStart) = seeks[i];
+                    stream.Position = lineStart;
+                    chunkStart = lineStart;
+                    length = consumed = nextEnd = 0;
+                    lineEnds.Clear();
+                    pending.Clear();
+                }
+
+                while (lineNumber <= wanted)
+                {
+                    if (nextEnd < lineEnds.Count)
+                    {
+                        var end = lineEnds[nextEnd++];
+                        var endInChunk = (int)(end - chunkStart);
+                        if (lineNumber == wanted)
+                        {
+                            pending.Write(buffer.AsSpan(consumed, endInChunk - consumed));
+                            result.Add(new IndexedLine(lineNumber, lineStart, Decode(encoding, pending.WrittenSpan, stripNewline: true)));
+                        }
+
+                        pending.Clear();
+                        consumed = endInChunk;
+                        lineStart = end;
+                        lineNumber++;
+                        continue;
+                    }
+
+                    if (lineNumber == wanted && consumed < length)
+                    {
+                        pending.Write(buffer.AsSpan(consumed, length - consumed));
+                    }
+
+                    chunkStart += length;
+                    length = ReadFully(stream, buffer.AsSpan());
+                    consumed = nextEnd = 0;
+                    if (length == 0)
+                    {
+                        // Trailing line with no terminating newline.
+                        if (lineNumber == wanted && pending.WrittenCount > 0)
+                        {
+                            result.Add(new IndexedLine(lineNumber, lineStart, Decode(encoding, pending.WrittenSpan, stripNewline: false)));
+                        }
+
+                        return result;
+                    }
+
+                    FindLineEnds(buffer.AsSpan(0, length), chunkStart, lineEnds);
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            pool.Return(buffer);
+        }
+    }
+
+    /// <summary>
     /// Streams lines <paramref name="firstLineNumber"/>..<paramref name="lastLineNumber"/> (clamped to the indexed
     /// file) to <paramref name="visit"/> in order, stopping early when it returns false. Each line is decoded straight
     /// from the read buffer and handed over at once, so a whole-file pass (count, search) keeps nothing alive between
     /// lines — materializing pages first pushed every decoded string into gen2.
     /// </summary>
-    private void ScanLines(long firstLineNumber, long lastLineNumber, Func<IndexedLine, bool> visit)
+    internal void ScanLines(long firstLineNumber, long lastLineNumber, Func<IndexedLine, bool> visit)
     {
         long checkpointOffset;
         long checkpointLine;
@@ -544,10 +695,12 @@ public sealed partial class FileLineIndex
     /// Scans from the line after (<paramref name="forward"/>) or before <paramref name="fromLine"/> for the first line
     /// satisfying <paramref name="isMatch"/>, reading whole checkpoint-aligned pages so each page costs one seek.
     /// Returns null when the scan reaches the start/end of the file without a match (callers decide whether to wrap).
-    /// <paramref name="progress"/> reports the fraction of the remaining range scanned so far.
+    /// <paramref name="progress"/> reports the fraction of the remaining range scanned so far. When
+    /// <paramref name="include"/> is given, only the line numbers it accepts are considered (a filtered view).
     /// </summary>
     public IndexedLine? FindNext(
-        long fromLine, bool forward, Func<string, bool> isMatch, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        long fromLine, bool forward, Func<string, bool> isMatch, IProgress<double>? progress = null, CancellationToken cancellationToken = default,
+        Func<long, bool>? include = null)
     {
         var total = LineCount;
         if (total == 0)
@@ -563,7 +716,7 @@ public sealed partial class FileLineIndex
             cancellationToken.ThrowIfCancellationRequested();
             ScanLines(first, total, line =>
             {
-                if (isMatch(line.Text))
+                if (include?.Invoke(line.LineNumber) != false && isMatch(line.Text))
                 {
                     found = line;
                     return false;
@@ -589,7 +742,7 @@ public sealed partial class FileLineIndex
             var page = ReadLines(start, (int)(end - start + 1));
             for (var i = page.Count - 1; i >= 0; i--)
             {
-                if (isMatch(page[i].Text))
+                if (include?.Invoke(page[i].LineNumber) != false && isMatch(page[i].Text))
                 {
                     return page[i];
                 }
@@ -603,14 +756,15 @@ public sealed partial class FileLineIndex
     }
 
     /// <summary>Counts every line satisfying <paramref name="isMatch"/> in one sequential pass.</summary>
-    public long CountMatches(Func<string, bool> isMatch, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    public long CountMatches(
+        Func<string, bool> isMatch, IProgress<double>? progress = null, CancellationToken cancellationToken = default, Func<long, bool>? include = null)
     {
         var total = LineCount;
         long count = 0;
         cancellationToken.ThrowIfCancellationRequested();
         ScanLines(1, total, line =>
         {
-            if (isMatch(line.Text))
+            if (include?.Invoke(line.LineNumber) != false && isMatch(line.Text))
             {
                 count++;
             }

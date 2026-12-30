@@ -131,7 +131,7 @@ public sealed partial class LogLineViewModel : ObservableObject
         {
             if (!_severityResolved)
             {
-                _severityRank = LogLevelSeverity.Rank(Structured?.Level ?? InheritedLevel) ?? LogLevelNormalizer.GuessSeverityFromLine(Text);
+                _severityRank = LogLevelSeverity.RankOfLine(Structured?.Level ?? InheritedLevel, Text);
                 _severityResolved = true;
             }
 

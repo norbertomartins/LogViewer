@@ -893,7 +893,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ActiveDocument = document;
                 return document.TryNavigateToLineNumber(lineNumber);
             },
-            document.StructuredFormatId);
+            document.StructuredFormatId,
+            document.IsStructuredView);
         _dialogService.ShowFileBrowserDialog(viewModel);
     }
 

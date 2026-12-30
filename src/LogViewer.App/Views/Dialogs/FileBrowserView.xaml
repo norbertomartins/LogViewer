@@ -15,6 +15,8 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -46,7 +48,9 @@
             <Button Content="{loc:Loc Browser_ShowInDocument}" Command="{Binding ShowInDocumentCommand}"
                     ToolTip="{loc:Loc Browser_ShowInDocument_ToolTip}" />
             <Button Content="{loc:Loc Doc_Ctx_Copy}" Command="{Binding CopySelectedCommand}" />
-            <Separator />
+        </ToolBar>
+
+        <ToolBar Grid.Row="1" Background="{DynamicResource Theme.LogBackground}" Foreground="{DynamicResource Theme.LogForeground}">
             <TextBlock Text="🔍" VerticalAlignment="Center" Margin="2,0,3,0" />
             <TextBox Width="180" VerticalAlignment="Center" FontFamily="Consolas" Style="{StaticResource ToolbarTextBoxStyle}"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
@@ -72,9 +76,29 @@
             <TextBlock Text="{Binding MatchCountText}" VerticalAlignment="Center" Margin="6,0,0,0" />
         </ToolBar>
 
+        <ToolBar Grid.Row="2" Background="{DynamicResource Theme.LogBackground}" Foreground="{DynamicResource Theme.LogForeground}">
+            <TextBlock Text="{loc:Loc Browser_Filter}" VerticalAlignment="Center" Margin="2,0,4,0" />
+            <TextBox Width="220" VerticalAlignment="Center" FontFamily="Consolas" Style="{StaticResource ToolbarTextBoxStyle}"
+                     Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="{loc:Loc Doc_TextFilter_Name}" ToolTip="{loc:Loc Browser_Filter_ToolTip}" />
+            <ToggleButton Content=".*" MinWidth="26" IsChecked="{Binding FilterIsRegex}"
+                          AutomationProperties.Name="{loc:Loc Doc_RegexFilter_Name}" ToolTip="{loc:Loc Doc_RegexFilter_ToolTip}" />
+            <ToggleButton Content="Aa" MinWidth="26" IsChecked="{Binding FilterCaseSensitive}"
+                          AutomationProperties.Name="{loc:Loc Doc_CaseFilter_Name}" ToolTip="{loc:Loc Doc_CaseFilter_ToolTip}" />
+            <ToggleButton Content="🚫" MinWidth="26" IsChecked="{Binding FilterExclude}"
+                          AutomationProperties.Name="{loc:Loc Doc_ExcludeFilter_Name}" ToolTip="{loc:Loc Doc_ExcludeFilter_ToolTip}" />
+            <ComboBox ItemsSource="{Binding LevelOptions}" SelectedItem="{Binding MinLevel}" Width="110" Padding="4,0" VerticalAlignment="Center" Margin="4,0"
+                      AutomationProperties.Name="{loc:Loc Doc_MinLevel_Name}" ToolTip="{loc:Loc Doc_MinLevel_ToolTip}" />
+            <Button Content="✕" MinWidth="26" Command="{Binding ClearFilterCommand}"
+                    AutomationProperties.Name="{loc:Loc Doc_ClearFilter_Name}" ToolTip="{loc:Loc Browser_ClearFilter_ToolTip}" />
+            <TextBlock x:Name="FilterCountLabel" Text="{Binding FilterCountText}" VerticalAlignment="Center" Margin="6,0,0,0" />
+            <ProgressBar Width="120" Height="12" Minimum="0" Maximum="1" Value="{Binding FilterProgress, Mode=OneWay}" Margin="8,0,0,0"
+                         Visibility="{Binding ShowFilterProgress, Converter={StaticResource BoolToVisibilityConverter}}" />
+        </ToolBar>
+
         <!-- ScrollUnit="Item": pixel scrolling over millions of rows makes the thumb useless and forces WPF to
              estimate every row's height. VirtualFileLineList only materializes the pages the panel asks for. -->
-        <ListView Grid.Row="1" x:Name="LineListView"
+        <ListView Grid.Row="3" x:Name="LineListView"
                   ItemsSource="{Binding Lines}"
                   SelectedItem="{Binding SelectedLine, Mode=TwoWay}"
                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -99,7 +123,11 @@
             </ListView.ItemTemplate>
         </ListView>
 
-        <StatusBar Grid.Row="2" Background="{DynamicResource Theme.LogBackground}" Foreground="{DynamicResource Theme.LogForeground}">
+        <TextBlock Grid.Row="3" Text="{loc:Loc Vm_Browser_FilterEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   IsHitTestVisible="False" Opacity="0.7"
+                   Visibility="{Binding IsFilterEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+        <StatusBar Grid.Row="4" Background="{DynamicResource Theme.LogBackground}" Foreground="{DynamicResource Theme.LogForeground}">
             <StatusBarItem>
                 <TextBlock Text="{Binding TotalLines, StringFormat={loc:Loc Browser_TotalLinesFmt}}" />
             </StatusBarItem>
