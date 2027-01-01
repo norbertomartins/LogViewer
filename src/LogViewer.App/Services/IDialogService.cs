@@ -85,6 +85,13 @@ public interface IDialogService
     /// <summary>Opens a non-modal full-file/EventLog search window over <paramref name="document"/>.</summary>
     void ShowSearchDialog(TailDocumentViewModel document, IFullTextSearchService fileSearchService, IEventLogSearchService eventLogSearchService);
 
+    /// <summary>Opens the non-modal "Search in files" window, or brings the one already open to the front
+    /// (<paramref name="createViewModel"/> is only called to open one).</summary>
+    void ShowSearchInFilesDialog(Func<SearchInFilesViewModel> createViewModel);
+
+    /// <summary>Picks a folder. Returns its path, or null if cancelled.</summary>
+    string? ShowOpenFolderDialog(string? initialDirectory);
+
     /// <summary>Opens the per-document tab/MDI color-and-icon customization dialog. Returns true if the user saved changes.</summary>
     bool ShowCustomizeDialog(TailDocumentViewModel document);
 

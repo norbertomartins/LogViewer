@@ -636,13 +636,21 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         _sink.LinesFlushed += OnLinesFlushed;
         _sink.ResetFlushed += OnResetFlushed;
 
-        _source.LinesRead += (_, e) => _sink.EnqueueLines(PrepareLines(e.Lines));
+        _source.LinesRead += (_, e) =>
+        {
+            _sourceHasDelivered = true;
+            _sink.EnqueueLines(PrepareLines(e.Lines));
+        };
         _source.SourceReset += (_, e) => _sink.EnqueueReset(e.Reason, e.SwitchedFilePath);
         _source.Error += (_, e) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => StatusMessage = e.Exception.Message);
 
         LogLineParsers.CustomFormatsChanged += OnCustomFormatsChanged;
 
         _source.Start();
+
+        // A file is read synchronously by Start: nothing delivered means there was nothing to load.
+        _initialLoadComplete = source is FileTailSource && !_sourceHasDelivered;
+        CheckPendingNavigationWhenRead();
     }
 
     public string SourcePath { get; }
@@ -1212,6 +1220,7 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         finally
         {
             _isReprocessing = false;
+            CheckPendingNavigation();
         }
     }
 
@@ -1656,6 +1665,7 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
         _initialLoadSeen = !_isHistoricalSource; // stays false so later batches of history never alert as new
 
         _buffer.AppendRange(lines);
+        _initialLoadComplete = true;
 
         if (_isReprocessing)
         {
@@ -1691,6 +1701,8 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
             HasUnseenChanges = true;
             UnseenLineCount += displayItems.Count;
         }
+
+        CheckPendingNavigation();
     }
 
     private void OnResetFlushed(TailResetReason reason, string? switchedFilePath)
@@ -2512,6 +2524,7 @@ public sealed partial class TailDocumentViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         LogLineParsers.CustomFormatsChanged -= OnCustomFormatsChanged;
+        CancelPendingNavigation();
         _reprocessCts?.Cancel();
         _timelineRecomputeTimer?.Stop();
         _sink.LinesFlushed -= OnLinesFlushed;

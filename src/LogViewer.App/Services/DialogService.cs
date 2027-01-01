@@ -309,6 +309,37 @@ public sealed class DialogService(ThemeService themeService, IContainerCli conta
         window.Show();
     }
 
+    private SearchInFilesView? _searchInFiles;
+
+    public void ShowSearchInFilesDialog(Func<SearchInFilesViewModel> createViewModel)
+    {
+        if (_searchInFiles is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized)
+            {
+                open.WindowState = WindowState.Normal;
+            }
+
+            open.Activate();
+            return;
+        }
+
+        var window = new SearchInFilesView
+        {
+            DataContext = createViewModel(),
+            Owner = Application.Current?.MainWindow,
+        };
+        window.Closed += (_, _) => _searchInFiles = null;
+        _searchInFiles = window;
+        window.Show();
+    }
+
+    public string? ShowOpenFolderDialog(string? initialDirectory)
+    {
+        var dialog = new OpenFolderDialog { InitialDirectory = initialDirectory ?? string.Empty };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
     public void ShowSimilarBlockDialog(
         TailDocumentViewModel sourceDocument,
         LogLineViewModel anchorLine,

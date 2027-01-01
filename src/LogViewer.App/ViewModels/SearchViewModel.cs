@@ -99,14 +99,14 @@ public sealed partial class SearchViewModel : ObservableObject
 
                 // Batch the strip updates: one invalidation per 200 results instead of one per match.
                 pendingHits.Add(result.LineNumber);
-                if (pendingHits.Count >= 200)
+                if (pendingHits.Count >= 200 && !IsChannelSearch)
                 {
                     _document.AddSearchHits(pendingHits);
                     pendingHits.Clear();
                 }
             }
 
-            _document.AddSearchHits(pendingHits);
+            MarkHits(pendingHits);
 
             StatusMessage = matchCount == 1
                 ? Loc.Get("Vm_Search_MatchesOne")
@@ -114,6 +114,11 @@ public sealed partial class SearchViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
+            if (IsChannelSearch && cts == _searchCts)
+            {
+                MarkHits([]);
+            }
+
             StatusMessage = matchCount == 1
                 ? Loc.Get("Vm_Search_CancelledOne")
                 : Loc.Format("Vm_Search_CancelledMany", matchCount);
@@ -153,6 +158,18 @@ public sealed partial class SearchViewModel : ObservableObject
             : null;
     }
 
+    /// <summary>A live channel's document doesn't number its events as the search does.</summary>
+    private bool IsChannelSearch => _document.SearchableEventLog is not null;
+
+    private void MarkHits(IReadOnlyList<long> pendingHits) =>
+        _document.AddSearchHits(IsChannelSearch ? LocateResults().OfType<long>() : pendingHits);
+
+    /// <summary>Where each result is in the document: its line number, or for a channel the buffered line with the same
+    /// event (null when it isn't buffered).</summary>
+    private IReadOnlyList<long?> LocateResults() => IsChannelSearch
+        ? _document.LocateEvents([.. Results.Select(r => (r.Text, false))])
+        : [.. Results.Select(r => (long?)r.LineNumber)];
+
     [RelayCommand]
     private void CancelSearch() => _searchCts?.Cancel();
 
@@ -161,6 +178,16 @@ public sealed partial class SearchViewModel : ObservableObject
     {
         if (SelectedResult is null)
         {
+            return;
+        }
+
+        if (IsChannelSearch)
+        {
+            if (LocateSelected() is not { } buffered || !_document.TryNavigateToLineNumber(buffered))
+            {
+                StatusMessage = Loc.Get("Vm_Search_EventNotInBuffer");
+            }
+
             return;
         }
 
@@ -173,6 +200,9 @@ public sealed partial class SearchViewModel : ObservableObject
         }
     }
 
+    private long? LocateSelected() =>
+        Results.IndexOf(SelectedResult!) is var index && index >= 0 ? LocateResults()[index] : null;
+
     /// <summary>Toggles the bookmark on the selected result's line — the glyph shows up in the log list
     /// at that line number, same as bookmarking from the document itself.</summary>
     [RelayCommand]
@@ -183,10 +213,16 @@ public sealed partial class SearchViewModel : ObservableObject
             return;
         }
 
-        var isBookmarked = _document.ToggleBookmarkAt(SelectedResult.LineNumber);
+        if ((IsChannelSearch ? LocateSelected() : SelectedResult.LineNumber) is not { } lineNumber)
+        {
+            StatusMessage = Loc.Get("Vm_Search_EventNotInBuffer");
+            return;
+        }
+
+        var isBookmarked = _document.ToggleBookmarkAt(lineNumber);
         StatusMessage = isBookmarked
-            ? Loc.Format("Vm_Search_Bookmarked", SelectedResult.LineNumber)
-            : Loc.Format("Vm_Search_Unbookmarked", SelectedResult.LineNumber);
+            ? Loc.Format("Vm_Search_Bookmarked", lineNumber)
+            : Loc.Format("Vm_Search_Unbookmarked", lineNumber);
     }
 
     /// <summary>Bookmarks every current result's line — additive only, so it never removes a bookmark a
@@ -199,13 +235,16 @@ public sealed partial class SearchViewModel : ObservableObject
             return;
         }
 
-        foreach (var result in Results)
+        var lines = LocateResults().OfType<long>().ToList();
+        foreach (var lineNumber in lines)
         {
-            _document.EnsureBookmarked(result.LineNumber);
+            _document.EnsureBookmarked(lineNumber);
         }
 
-        StatusMessage = Results.Count == 1
-            ? Loc.Get("Vm_Search_BookmarkedAllOne")
-            : Loc.Format("Vm_Search_BookmarkedAllMany", Results.Count);
+        StatusMessage = lines.Count == 0
+            ? Loc.Get("Vm_Search_EventNotInBuffer")
+            : lines.Count == 1
+                ? Loc.Get("Vm_Search_BookmarkedAllOne")
+                : Loc.Format("Vm_Search_BookmarkedAllMany", lines.Count);
     }
 }

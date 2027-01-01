@@ -30,6 +30,10 @@ public sealed class RedactionService(
 
     public bool IsEnabled => settings()?.Enabled == true;
 
+    /// <summary>The settings object in force, to tell whether they changed since something was redacted with them.
+    /// Saving the editor replaces it.</summary>
+    public RedactionSettings? Settings => settings();
+
     /// <summary>A redactor for one operation, or null when redaction is off.</summary>
     /// <exception cref="InvalidRedactionRuleException">An enabled custom rule can't be used.</exception>
     public Redactor? CreateRedactor() => settings() is { Enabled: true } current ? new Redactor(current) : null;

@@ -24,7 +24,7 @@ using LogViewer.Core.Theming;
 
 namespace LogViewer.App.ViewModels;
 
-public sealed partial class MainViewModel : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable, ISearchInFilesHost
 {
     private readonly ISettingsStore _settingsStore;
     private readonly IDialogService _dialogService;
@@ -38,6 +38,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly ISoundAlertPlayer _soundAlertPlayer;
     private readonly INotificationService _notificationService;
     private readonly AppSettings _settings;
+    private readonly IMultiFileSearchService _multiFileSearchService;
+    private readonly SearchInFilesState _searchInFilesState = new();
     private readonly ProcessStatsService _processStats = new();
     private readonly DispatcherTimer _statsTimer;
     private ThemeBaseMode _currentThemeMode;
@@ -75,8 +77,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ThemeService themeService,
         ISoundAlertPlayer soundAlertPlayer,
         INotificationService notificationService,
-        ILineAnnotationStore annotationStore)
+        ILineAnnotationStore annotationStore,
+        IMultiFileSearchService multiFileSearchService)
     {
+        _multiFileSearchService = multiFileSearchService;
         _annotationStore = annotationStore;
         _settingsStore = settingsStore;
         _dialogService = dialogService;
@@ -1040,7 +1044,82 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenCompareFiles() =>
-        _dialogService.ShowCompareFilesDialog((path, lineNumber) => OpenPath(path).TryNavigateToLineNumber(lineNumber));
+        _dialogService.ShowCompareFilesDialog((path, lineNumber) =>
+            GoToLine(OpenPath(path), lineNumber, message => StatusMessage = message));
+
+    [RelayCommand]
+    private void SearchInFiles() =>
+        _dialogService.ShowSearchInFilesDialog(
+            () => new SearchInFilesViewModel(this, _multiFileSearchService, _dialogService, _searchInFilesState));
+
+    IReadOnlyList<TailDocumentViewModel> ISearchInFilesHost.Documents => Documents;
+
+    RedactionService ISearchInFilesHost.Redaction => _redaction;
+
+    double ISearchInFilesHost.LogFontSize => _settings.LogFontSize;
+
+    /// <summary>Shows a search result: in its document while that is still open on the same file, otherwise by
+    /// opening the file again.</summary>
+    void ISearchInFilesHost.OpenSearchResult(
+        SearchResultSource source, IReadOnlyList<MultiSearchMatch> matches, int index, Action<string?> status)
+    {
+        var lineNumber = matches[index].LineNumber;
+        if (source.Document is { SearchableEventLog: not null } channel && Documents.Contains(channel))
+        {
+            // By content: a live channel's document numbers its events differently.
+            if (channel.LocateEvents([.. matches.Select(m => (m.Text, m.IsExcerpt))])[index] is not { } buffered)
+            {
+                status(Loc.Get("Vm_Search_EventNotInBuffer"));
+                return;
+            }
+
+            ActiveDocument = channel;
+            GoToLine(channel, buffered, status);
+            return;
+        }
+
+        if (source.Document is { } open && Documents.Contains(open) && source.IsStillShownBy(open))
+        {
+            ActiveDocument = open;
+            GoToLine(open, lineNumber, status);
+            return;
+        }
+
+        if (source.Path is not { } path)
+        {
+            status(Loc.Get("Vm_Files_DocumentClosed"));
+            return;
+        }
+
+        if (!File.Exists(path))
+        {
+            status(Loc.Format("Vm_Files_FileGone", path));
+            return;
+        }
+
+        try
+        {
+            GoToLine(OpenPath(path, source.Entry), lineNumber, status);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            status(ex.Message);
+        }
+    }
+
+    /// <summary>A line that isn't in the document's buffer is shown in the whole-file browser when there is a file.</summary>
+    private static void GoToLine(TailDocumentViewModel document, long lineNumber, Action<string?> status) =>
+        document.GoToLineWhenLoaded(lineNumber, () => status(Loc.Get(
+            document.RequestFileBrowser(new FileBrowserTarget(lineNumber, null)) ? "Vm_Browser_OpenedAtLine" : "Vm_Search_LineEvicted")));
+
+    partial void OnActiveDocumentChanged(TailDocumentViewModel? oldValue, TailDocumentViewModel? newValue)
+    {
+        // Moving to another document abandons a "go to line" the previous one is still loading for.
+        if (newValue is not null && !ReferenceEquals(oldValue, newValue))
+        {
+            oldValue?.CancelPendingNavigation();
+        }
+    }
 
     [RelayCommand]
     private void CloseDocument(TailDocumentViewModel? document)
@@ -1203,6 +1282,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new(Loc.Get("Palette_HighlightPresets"), tools, () => EditHighlightPresetsCommand.Execute(null)),
             new(Loc.Get("Palette_ExternalTools"), tools, () => EditExternalToolsCommand.Execute(null)),
             new(Loc.Get("Palette_CustomFormats"), tools, () => EditCustomFormatsCommand.Execute(null)),
+            new(Loc.Get("Palette_SearchInFiles"), tools, () => SearchInFilesCommand.Execute(null)),
             new(Loc.Get("Palette_SensitiveData"), tools, () => EditRedactionCommand.Execute(null)),
             new(Loc.Get("Palette_Services"), tools, () => OpenServicesCommand.Execute(null)),
             new(Loc.Get("Palette_Settings"), tools, () => OpenSettingsCommand.Execute(null)),

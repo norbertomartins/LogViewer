@@ -38,6 +38,9 @@ public class UiDispatcherLineSink<TLine> : IDisposable
         _timer.Start();
     }
 
+    /// <summary>Whether everything enqueued has been delivered.</summary>
+    public bool IsEmpty => _queue.IsEmpty;
+
     public void EnqueueLines(IReadOnlyList<TLine> lines) => _queue.Enqueue(new QueueItem(lines, null, null));
 
     public void EnqueueReset(TailResetReason reason, string? switchedFilePath) => _queue.Enqueue(new QueueItem(null, reason, switchedFilePath));

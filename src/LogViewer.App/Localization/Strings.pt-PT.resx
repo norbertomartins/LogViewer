@@ -797,4 +797,33 @@
   <data name="Vm_Redaction_Failed" xml:space="preserve"><value>Não foi possível ocultar os dados sensíveis, por isso nada foi copiado nem gravado: {0}</value></data>
   <data name="Vm_Redaction_NewRuleName" xml:space="preserve"><value>Nova regra</value></data>
   <data name="RedactionPreview_ReportNote" xml:space="preserve"><value>O relatório é pré-visualizado em Markdown. Gravado como HTML, tem o mesmo conteúdo com outra formatação.</value></data>
+
+  <!-- ==== Search in files ==== -->
+  <data name="Menu_File_SearchInFiles" xml:space="preserve"><value>Procurar em Ficheiros...</value></data>
+  <data name="Palette_SearchInFiles" xml:space="preserve"><value>Procurar em ficheiros (documentos abertos ou uma pasta)</value></data>
+  <data name="Files_Title" xml:space="preserve"><value>Procurar em ficheiros</value></data>
+  <data name="Files_ScopeOpen" xml:space="preserve"><value>Documentos abertos</value></data>
+  <data name="Files_ScopeFolder" xml:space="preserve"><value>Pasta:</value></data>
+  <data name="Files_Patterns" xml:space="preserve"><value>Padrões de ficheiro:</value></data>
+  <data name="Files_Subfolders" xml:space="preserve"><value>Incluir subpastas</value></data>
+  <data name="Files_Pattern" xml:space="preserve"><value>Texto a procurar:</value></data>
+  <data name="Files_CopySelected" xml:space="preserve"><value>Copiar Seleção</value></data>
+  <data name="Files_CopyAll" xml:space="preserve"><value>Copiar Tudo</value></data>
+  <data name="Files_Limited" xml:space="preserve"><value>limitado</value></data>
+  <data name="Files_BufferOnly" xml:space="preserve"><value>só o buffer</value></data>
+  <data name="Vm_Files_MatchesOne" xml:space="preserve"><value>1 ocorrência</value></data>
+  <data name="Vm_Files_MatchesMany" xml:space="preserve"><value>{0:N0} ocorrências</value></data>
+  <data name="Vm_Files_NoDocuments" xml:space="preserve"><value>Não há documentos abertos.</value></data>
+  <data name="Vm_Files_NoFolder" xml:space="preserve"><value>Indique uma pasta.</value></data>
+  <data name="Vm_Files_Listing" xml:space="preserve"><value>A listar ficheiros…</value></data>
+  <data name="Vm_Files_Progress" xml:space="preserve"><value>A procurar… {0:N0} de {1:N0} ficheiros, {2:N0} ocorrências, {3:N0} ignorados, {4:N0} com erro</value></data>
+  <data name="Vm_Files_Summary" xml:space="preserve"><value>Ocorrências: {0:N0} em {1:N0} ficheiros. Ficheiros pesquisados: {2:N0}, ignorados: {3:N0}, com erro: {4:N0}.</value></data>
+  <data name="Vm_Files_Limited" xml:space="preserve"><value>Os resultados estão limitados ({0:N0} por ficheiro, {1:N0} no total).</value></data>
+  <data name="Vm_Files_Cancelled" xml:space="preserve"><value>Cancelado.</value></data>
+  <data name="Vm_Files_CopiedOne" xml:space="preserve"><value>1 resultado copiado</value></data>
+  <data name="Vm_Files_CopiedMany" xml:space="preserve"><value>{0:N0} resultados copiados</value></data>
+  <data name="Vm_Files_DocumentClosed" xml:space="preserve"><value>Esse documento foi fechado.</value></data>
+  <data name="Vm_Files_FileGone" xml:space="preserve"><value>O ficheiro já não existe: {0}</value></data>
+  <data name="Vm_Search_EventNotInBuffer" xml:space="preserve"><value>Esse evento não está entre os que a vista ao vivo tem.</value></data>
+  <data name="Vm_Files_UnreadableFolders" xml:space="preserve"><value>Pastas que não foi possível ler: {0:N0}.</value></data>
 </root>

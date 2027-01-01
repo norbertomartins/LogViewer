@@ -24,6 +24,7 @@
         <KeyBinding Key="F2" Modifiers="Shift" Command="{Binding ActiveDocument.PreviousBookmarkCommand}" />
         <KeyBinding Key="F2" Modifiers="Control" Command="{Binding ActiveDocument.ToggleBookmarkCommand}" />
         <KeyBinding Key="F" Modifiers="Control+Shift" Command="{Binding ActiveDocument.SearchCommand}" />
+        <KeyBinding Key="G" Modifiers="Control+Shift" Command="{Binding SearchInFilesCommand}" />
     </Window.InputBindings>
 
     <DockPanel>
@@ -58,6 +59,8 @@
                           ToolTip="{loc:Loc Menu_File_OpenEtw_ToolTip}" />
                 <Separator />
                 <MenuItem Header="{loc:Loc Menu_File_CompareFiles}" Command="{Binding OpenCompareFilesCommand}" />
+                <MenuItem Header="{loc:Loc Menu_File_SearchInFiles}" Command="{Binding SearchInFilesCommand}" InputGestureText="Ctrl+Shift+G"
+                          AutomationProperties.AutomationId="SearchInFilesMenuItem" />
                 <MenuItem Header="{loc:Loc Menu_File_RecentFiles}" ItemsSource="{Binding RecentFiles}">
                     <MenuItem.ItemContainerStyle>
                         <Style TargetType="MenuItem">

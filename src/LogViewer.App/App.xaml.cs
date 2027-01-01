@@ -72,6 +72,7 @@ public partial class App : Application
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IFullTextSearchService, FileFullTextSearchService>();
         services.AddSingleton<IEventLogSearchService, EventLogSearchService>();
+        services.AddSingleton<IMultiFileSearchService, MultiFileSearchService>();
         services.AddSingleton<IBlockScanService, FileBlockScanService>();
         services.AddSingleton<ISimilarBlockFinder, SimilarBlockFinder>();
         services.AddSingleton<IPatternFrequencyAnalyzer, FilePatternFrequencyAnalyzer>();

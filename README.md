@@ -140,6 +140,9 @@ More in the [feature tour](docs/index.md).
 - Full-text search over a file, independent of the in-memory ring buffer (finds matches already evicted
   from the tail), streaming and cancellable.
 - Search across a whole Event Log channel or `.evtx` file, on a background thread.
+- Search in files (File menu, Ctrl+Shift+G): every open document, or a folder with patterns such as `*.log*;*.txt` and
+  optional subfolders. Results are grouped by file; opening one goes to its line. Compressed files are read without
+  extracting them to disk. Stops at 1,000 matches per file and 10,000 in total, and says so.
 - Non-modal search window per document — tailing keeps running while a search is in progress.
 
 **Block analysis and similarity**

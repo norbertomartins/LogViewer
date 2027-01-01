@@ -18,7 +18,8 @@ public static class MainViewModelFactory
         AppSettings? settings = null,
         IDialogService? dialogService = null,
         INotificationService? notificationService = null,
-        ILineAnnotationStore? annotationStore = null)
+        ILineAnnotationStore? annotationStore = null,
+        IMultiFileSearchService? multiFileSearchService = null)
     {
         var usedSettings = settings ?? new AppSettings { RestorePreviousSessionOnStartup = false };
 
@@ -39,7 +40,8 @@ public static class MainViewModelFactory
             themeService,
             Substitute.For<ISoundAlertPlayer>(),
             notificationService ?? Substitute.For<INotificationService>(),
-            annotationStore ?? new InMemoryAnnotationStore());
+            annotationStore ?? new InMemoryAnnotationStore(),
+            multiFileSearchService ?? new MultiFileSearchService(Substitute.For<IEventLogSearchService>()));
 
         return (viewModel, usedSettings);
     }

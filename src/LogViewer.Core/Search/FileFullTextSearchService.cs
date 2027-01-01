@@ -1,20 +1,17 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using LogViewer.Core.Structured;
-using LogViewer.Core.Tailing;
 
 namespace LogViewer.Core.Search;
 
 /// <summary>
 /// Streams a text file from the start and yields every matching line, independent of the bounded
 /// tailing ring buffer — so it can find matches that were evicted from (or never yet reached) the
-/// live view. Reuses <see cref="EncodingDetector"/>/<see cref="LineSplitter"/> from the tailing engine
+/// live view. Reads through <see cref="StreamLineReader"/>, shared with <see cref="MultiFileSearchService"/>,
 /// and never materializes the whole file in memory.
 /// </summary>
 public sealed class FileFullTextSearchService : IFullTextSearchService
 {
-    private const int ReadBufferSize = 64 * 1024;
-
     // Same per-line limit and "timeout is no match" behavior as LineMatcher.
     internal static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(250);
 
@@ -43,25 +40,16 @@ public sealed class FileFullTextSearchService : IFullTextSearchService
         var comparison = isCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
         await using var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var (encoding, preambleLength) = EncodingDetector.Detect(stream);
-        stream.Position = preambleLength;
+        var head = await StreamLineReader.ReadHeadAsync(stream, cancellationToken).ConfigureAwait(false);
 
         // Property search needs the file's own format; Serilog when nothing is detected.
         var parser = string.IsNullOrEmpty(propertyName)
             ? null
             : LogLineParsers.Create(LogLineParsers.DetectFile(sourcePath)) ?? new SerilogLogLineParser();
 
-        var splitter = new LineSplitter(encoding);
-        var buffer = new byte[ReadBufferSize];
         var lineNumber = 0L;
-        var offset = (long)preambleLength;
-
-        var chunkOffset = offset;
-        int read;
-        while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        await foreach (var (lines, chunkOffset) in StreamLineReader.ReadAsync(stream, head, cancellationToken).ConfigureAwait(false))
         {
-            chunkOffset = offset;
-            var lines = splitter.Append(buffer.AsSpan(0, read));
             foreach (var text in lines)
             {
                 lineNumber++;
@@ -72,13 +60,6 @@ public sealed class FileFullTextSearchService : IFullTextSearchService
                     yield return new SearchResult(lineNumber, chunkOffset, text);
                 }
             }
-
-            offset += read;
-        }
-
-        if (splitter.Flush() is { } last && IsMatch(last, pattern, regex, comparison, propertyName, parser))
-        {
-            yield return new SearchResult(lineNumber + 1, chunkOffset, last);
         }
     }
 

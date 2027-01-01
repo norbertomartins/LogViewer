@@ -73,6 +73,84 @@ public sealed partial class Redactor
         }
     }
 
+    /// <summary>Looks at a whole line of which only <c>line[start..start+length]</c> will be kept. Null when the line
+    /// can't be analysed (a regex timed out): then the excerpt mustn't be copied.</summary>
+    public ExcerptRedaction? AnalyzeExcerpt(string line, int start, int length)
+    {
+        var end = start + length;
+        var spans = new List<RedactionSpan>();
+        PemBlock? pem = null;
+        try
+        {
+            var lineStart = 0;
+            foreach (var part in line.Split('\n'))
+            {
+                var text = part.TrimEnd('\r');
+                foreach (var span in Analyze(text, ref pem, []))
+                {
+                    var from = Math.Max(start, lineStart + span.Start);
+                    var to = Math.Min(end, lineStart + span.End);
+                    if (to > from)
+                    {
+                        spans.Add(span with { Start = from - start, End = to - start, Value = text[span.Start..span.End] });
+                    }
+                }
+
+                lineStart += part.Length + 1;
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+
+        return new ExcerptRedaction(spans, [.. FindSecretValues(line).Distinct(StringComparer.Ordinal)], start > 0, end < line.Length);
+    }
+
+    /// <summary>The first pass (see <see cref="Collect(string)"/>) for an excerpted line: the secrets of all of it.</summary>
+    public void Collect(ExcerptRedaction excerpted) => Share(excerpted.Secrets);
+
+    /// <summary>Redacts an excerpt, numbering its values as everywhere else in this operation.</summary>
+    public string RedactExcerpt(string excerpt, ExcerptRedaction excerpted)
+    {
+        Share(excerpted.Secrets);
+
+        // A private key's lines share a placeholder within one operation, not with an earlier one.
+        var spans = excerpted.Spans.Select(s => s.Block is null ? s : s with { Block = new PemBlock() }).ToList();
+
+        // A secret known from another line may have been cut in two by the edge of the excerpt.
+        foreach (var secret in _shared.Values)
+        {
+            if (excerpted.ClippedStart && excerpted.ClippedEnd && secret.Length > excerpt.Length
+                && secret.Contains(excerpt, StringComparison.Ordinal))
+            {
+                spans.Add(new RedactionSpan(0, excerpt.Length, RedactionKind.Secret, Value: secret));
+                continue;
+            }
+
+            for (var k = Math.Min(secret.Length - 1, excerpt.Length); excerpted.ClippedStart && k >= MinRepeatedSecretLength; k--)
+            {
+                if (excerpt.AsSpan().StartsWith(secret.AsSpan(secret.Length - k), StringComparison.Ordinal))
+                {
+                    spans.Add(new RedactionSpan(0, k, RedactionKind.Secret, Value: secret));
+                    break;
+                }
+            }
+
+            for (var k = Math.Min(secret.Length - 1, excerpt.Length); excerpted.ClippedEnd && k >= MinRepeatedSecretLength; k--)
+            {
+                if (excerpt.AsSpan().EndsWith(secret.AsSpan(0, k), StringComparison.Ordinal))
+                {
+                    spans.Add(new RedactionSpan(excerpt.Length - k, excerpt.Length, RedactionKind.Secret, Value: secret));
+                    break;
+                }
+            }
+        }
+
+        PemBlock? pem = null;
+        return RedactText(excerpt, 0, excerpt.Length, [], ref pem, spans);
+    }
+
     /// <summary>Redacts the next line of a sequence: a private key that starts on one line is hidden on the following
     /// ones too.</summary>
     public string RedactLine(string line, IReadOnlyCollection<string>? knownSecrets = null)
@@ -236,7 +314,9 @@ public sealed partial class Redactor
         return RedactText(text, 0, text.Length, secrets, ref pem);
     }
 
-    private string RedactText(string text, int from, int to, IReadOnlyList<string> secrets, ref PemBlock? pem)
+    /// <param name="known">Ranges of <paramref name="text"/> to hide besides what is detected in it.</param>
+    private string RedactText(
+        string text, int from, int to, IReadOnlyList<string> secrets, ref PemBlock? pem, IReadOnlyList<RedactionSpan>? known = null)
     {
         var sb = new StringBuilder(Math.Max(0, to - from));
         var lineStart = 0;
@@ -254,7 +334,11 @@ public sealed partial class Redactor
             var line = text[lineStart..lineEnd];
             var lineFrom = Math.Clamp(from - lineStart, 0, line.Length);
             var lineTo = Math.Clamp(to - lineStart, 0, line.Length);
-            AppendLine(sb, line, lineFrom, lineTo, ref pem, secrets);
+            var lineKnown = known?
+                .Where(s => s.Start < lineStart + line.Length && s.End > lineStart)
+                .Select(s => s with { Start = Math.Max(0, s.Start - lineStart), End = Math.Min(line.Length, s.End - lineStart) })
+                .ToList();
+            AppendLine(sb, line, lineFrom, lineTo, ref pem, secrets, lineKnown);
 
             var endingFrom = Math.Max(from, lineEnd);
             var endingTo = Math.Min(to, Math.Min(next, text.Length));
@@ -275,12 +359,18 @@ public sealed partial class Redactor
     }
 
     /// <summary>Appends <c>line[from..to]</c> with everything that overlaps it replaced by placeholders.</summary>
-    private void AppendLine(StringBuilder sb, string line, int from, int to, ref PemBlock? pem, IReadOnlyList<string> secrets)
+    private void AppendLine(
+        StringBuilder sb, string line, int from, int to, ref PemBlock? pem, IReadOnlyList<string> secrets,
+        List<RedactionSpan>? known = null)
     {
         List<RedactionSpan> spans;
         try
         {
             spans = Analyze(line, ref pem, secrets);
+            if (known is { Count: > 0 })
+            {
+                spans = Merge([.. spans, .. known]);
+            }
         }
         catch (RegexMatchTimeoutException)
         {
@@ -335,7 +425,7 @@ public sealed partial class Redactor
         }
 
         _counts[(int)span.Kind]++;
-        var value = line[span.Start..span.End];
+        var value = span.Value ?? line[span.Start..span.End];
         return span.Kind switch
         {
             RedactionKind.Secret => Placeholder("SECRET", value),
@@ -423,6 +513,7 @@ public sealed partial class Redactor
                 Start = last.Start,
                 End = Math.Max(last.End, span.End),
                 Block = last.Block ?? span.Block,
+                Value = last.Value ?? span.Value,
             };
         }
 

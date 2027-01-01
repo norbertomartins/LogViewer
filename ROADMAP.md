@@ -56,7 +56,7 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 | 4.2 | ✅ Correlação entre documentos | P2 | M | "Filtrar por este ID em todos os documentos abertos" ou abrir uma vista merged filtrada pelo ID. |
 | 4.3 | ✅ Painel de exceções em tempo real | P3 | S | Atualizar grupos à medida que chegam linhas (hoje é um snapshot com "Atualizar"). |
 | 4.4 | ✅ Vista em colunas para logs estruturados | P2 | L | Grelha com colunas escolhidas das propriedades, ordenável e filtrável por valor. |
-| 4.5 | Pesquisar em todos os documentos abertos ou numa pasta | P2 | M | Reutilizar `FileFullTextSearchService` por ficheiro; resultados agrupados por ficheiro, com limite e cancelamento. |
+| 4.5 | ✅ Pesquisar em todos os documentos abertos ou numa pasta | P2 | M | Reutilizar `FileFullTextSearchService` por ficheiro; resultados agrupados por ficheiro, com limite e cancelamento. Fora de âmbito: pesquisa por propriedade e guardar a última pesquisa. |
 
 ## 5. Formatos e fontes
 
@@ -92,14 +92,13 @@ entradas seguintes, ver `PLAN.md`). Os itens 1.5–1.8, 3.9, 3.10, 4.5, 5.4, 5.5
 ## Ordem sugerida
 
 Feitos: todos os P1 (Fase 10); 2.1, 3.2, 3.3, 3.6, 3.7, 4.2, 6.2 (Fase 11); 3.5, 3.8, 4.3, 5.1, 5.2 (Fase 12);
-1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 2.3, 3.9, 5.4 e 7.3 (dezembro de 2026). Falta do 1.2 o toast real, SSH/ETW contra
+1.3, 1.4, 6.3, 7.1 (Fase 13); 6.4, 7.2 (Fase 14); 3.4, 4.4 (Fase 15); 2.4 (Fase 16); 2.3, 3.9, 5.4 e 7.3 (dezembro de 2026); 4.5 (janeiro de 2027). Falta do 1.2 o toast real, SSH/ETW contra
 hosts reais e o diálogo de contentores contra um Docker/Kubernetes real (nenhum dos dois está instalado na máquina de
 desenvolvimento). Restam:
 
 1. **1.5** — verificação manual da instância única (minutos).
-2. **4.5** — pesquisar em todos os documentos ou numa pasta.
-3. **7.5** — ocultar dados sensíveis nas respostas do MCP.
-4. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
-5. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
+2. **7.5** — ocultar dados sensíveis nas respostas do MCP.
+3. **7.4**, **5.5**, **3.10** — alertas por webhook, recetores syslog/OTLP, aviso de nova versão.
+4. **5.3** — EventLog remoto via WinRM (sem cliente WS-Man leve para .NET; só se houver necessidade real).
 
 Manutenção, quando se mexer nessas áreas: **1.6**, **1.7**, **1.8**.

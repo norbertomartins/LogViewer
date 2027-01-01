@@ -13,6 +13,8 @@ internal sealed class SecretIndex
 
     public bool IsEmpty => _values.Count == 0;
 
+    public IReadOnlyCollection<string> Values => _values;
+
     public void Add(string value)
     {
         if (value.Length >= 4 && _values.Add(value))

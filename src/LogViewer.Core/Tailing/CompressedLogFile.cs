@@ -55,7 +55,9 @@ public static class CompressedLogFile
     /// <summary>The file entries of a zip archive (directories skipped), largest first.</summary>
     public static IReadOnlyList<ArchiveEntry> ListZipEntries(string path)
     {
-        using var archive = ZipFile.OpenRead(path);
+        // Shared with writers too (ZipFile.OpenRead isn't): an archive someone holds open can still be listed.
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         return [.. archive.Entries
             .Where(e => !e.FullName.EndsWith('/') && e.Length > 0)
             .Select(e => new ArchiveEntry(e.FullName, e.Length))
@@ -122,7 +124,7 @@ public static class CompressedLogFile
         return target;
     }
 
-    private static Stream OpenDecompressor(CompressionKind kind, Stream source) => kind switch
+    internal static Stream OpenDecompressor(CompressionKind kind, Stream source) => kind switch
     {
         CompressionKind.Gzip => new GZipStream(source, CompressionMode.Decompress),
         CompressionKind.BZip2 => BZip2Stream.Create(source, SharpCompress.Compressors.CompressionMode.Decompress, true),
