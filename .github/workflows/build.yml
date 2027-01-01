@@ -21,7 +21,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          # Not global-json-file: with "rollForward": "major" the action would install exactly the version written
+          # there instead of the newest 10.0 SDK, and ship an older runtime in the published exe.
+          dotnet-version: 10.0.x
 
       - name: Restore
         run: dotnet restore LogViewer.slnx

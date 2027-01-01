@@ -67,8 +67,8 @@ dotnet run -c Release --project benchmarks/LogViewer.Benchmarks/LogViewer.Benchm
 ```
 
 Shared build settings (`LangVersion=latest`, `Nullable=enable`, `ImplicitUsings=enable`, .NET analyzers on)
-live in `Directory.Build.props` and apply to every project. `global.json` pins the SDK to `10.0.302` with
-`rollForward: latestFeature`.
+live in `Directory.Build.props` and apply to every project. `global.json` asks for SDK `10.0.400` with
+`rollForward: major`: a .NET 10 SDK is used when there is one, otherwise a newer major (e.g. 11). CI always installs 10.0.x.
 
 ## Code conventions (`.editorconfig`)
 
